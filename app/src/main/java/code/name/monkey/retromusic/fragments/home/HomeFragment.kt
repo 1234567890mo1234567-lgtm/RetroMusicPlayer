@@ -168,7 +168,7 @@ class HomeFragment :
             findNavController().navigate(R.id.action_search, null, navOptions)
         }
         val hexColor = String.format("#%06X", 0xFFFFFF and accentColor())
-        val appName = "Retro <font color=$hexColor>Music</font>".parseAsHtml()
+        val appName = "Retro <font color=$hexColor>Plus</font>".parseAsHtml()
         binding.appBarLayout.title = appName
     }
 
@@ -205,6 +205,7 @@ class HomeFragment :
         menu.removeItem(R.id.action_grid_size)
         menu.removeItem(R.id.action_layout_type)
         menu.removeItem(R.id.action_sort_order)
+        menu.add(0, R.id.action_video, 5, R.string.videos).setIcon(R.drawable.ic_video_library)
         menu.findItem(R.id.action_settings).setShowAsAction(SHOW_AS_ACTION_IF_ROOM)
         ToolbarContentTintHelper.handleOnCreateOptionsMenu(
             requireContext(),
@@ -291,6 +292,12 @@ class HomeFragment :
         when (item.itemId) {
             R.id.action_settings -> findNavController().navigate(
                 R.id.settings_fragment,
+                null,
+                navOptions
+            )
+
+            R.id.action_video -> findNavController().navigate(
+                R.id.action_video,
                 null,
                 navOptions
             )

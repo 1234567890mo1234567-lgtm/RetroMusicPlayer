@@ -30,6 +30,11 @@ jobs:
           distribution: 'zulu'
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Signing
+        env:
+          SIGNING_KEYSTORE_GITHUB: ${{ secrets.SIGNING_KEYSTORE_GITHUB }}
+          SIGNING_PROPERTIES_GITHUB: ${{ secrets.SIGNING_PROPERTIES_GITHUB }}
+        run: ./ci_signing_setup.sh
       - name: Build
         run: ./gradlew app:assemble
       - uses: actions/upload-artifact@v4

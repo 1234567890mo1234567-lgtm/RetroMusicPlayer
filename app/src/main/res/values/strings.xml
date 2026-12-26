@@ -528,4 +528,21 @@
     <string name="try_retro_music_premium" translatable="false" />
     <string name="listing_files" translatable="false" />
 
+    <!-- Retro Plus: Videos -->
+    <string name="videos">Videos</string>
+    <string name="no_videos">No videos found</string>
+    <string name="video_permission_required">Allow video access to browse your local videos.</string>
+    <string name="grant_permission">Grant permission</string>
+    <string name="play_video">Play video</string>
+    <string name="share_video">Share video</string>
+    <string name="video_details">Video details</string>
+    <string name="video_label_title">Title</string>
+    <string name="no_video_player_found">No video player app found</string>
+    <string name="refresh">Refresh</string>
+    <string name="action_more">More</string>
+    <string name="video_sort_date">Date added</string>
+    <string name="video_sort_title">Title</string>
+    <string name="video_sort_duration">Duration</string>
+    <string name="video_sort_size">File size</string>
+
 </resources>
