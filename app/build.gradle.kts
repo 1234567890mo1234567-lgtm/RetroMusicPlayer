@@ -175,6 +175,7 @@ dependencies {
     implementation(libs.tankery.circularSeekBar)
 
     implementation(libs.androidx.exoplayer)
+    implementation(libs.androidx.media3.ui)
 }
 
 fun getProperties(fileName: String): Properties? {
