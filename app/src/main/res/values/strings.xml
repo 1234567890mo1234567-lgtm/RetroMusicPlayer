@@ -544,5 +544,9 @@
     <string name="video_sort_title">Title</string>
     <string name="video_sort_duration">Duration</string>
     <string name="video_sort_size">File size</string>
+    <string name="video_fullscreen">Fullscreen</string>
+    <string name="video_picture_in_picture">Picture-in-picture</string>
+    <string name="video_playback_speed">Playback speed</string>
+    <string name="back">Back</string>
 
 </resources>

@@ -31,6 +31,7 @@ import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
+import code.name.monkey.retromusic.activities.VideoPlayerActivity
 import code.name.monkey.appthemehelper.common.ATHToolbarActivity
 import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
 import code.name.monkey.retromusic.R
@@ -139,15 +140,14 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
     }
 
     private fun onVideoSelected(video: Video) {
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(video.contentUri, "video/*")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        try {
-            startActivity(intent)
-        } catch (_: Exception) {
-            showToast(R.string.no_video_player_found)
-        }
+        startActivity(
+            Intent(requireContext(), VideoPlayerActivity::class.java).apply {
+                putExtra(VideoPlayerActivity.EXTRA_VIDEO_URI, video.contentUri)
+                putExtra(VideoPlayerActivity.EXTRA_VIDEO_TITLE, video.title)
+                putExtra(VideoPlayerActivity.EXTRA_VIDEO_WIDTH, video.width)
+                putExtra(VideoPlayerActivity.EXTRA_VIDEO_HEIGHT, video.height)
+            }
+        )
     }
 
     private fun shareVideo(video: Video) {

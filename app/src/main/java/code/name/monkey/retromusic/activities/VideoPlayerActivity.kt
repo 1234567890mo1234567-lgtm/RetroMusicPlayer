@@ -1,0 +1,296 @@
+/*
+ * Copyright (c) 2026 Retro Plus contributors.
+ * Based on Retro Music Player (GPL-3.0).
+ *
+ * Licensed under the GNU General Public License v3
+ *
+ * This is free software: you can redistribute it and/or modify it
+ * under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+ */
+package code.name.monkey.retromusic.activities
+
+import android.app.PictureInPictureParams
+import android.content.Context
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.util.Rational
+import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
+import android.view.WindowManager
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.databinding.ActivityVideoPlayerBinding
+import code.name.monkey.retromusic.helper.MusicPlayerRemote
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+
+class VideoPlayerActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityVideoPlayerBinding
+    private var player: ExoPlayer? = null
+    private var resumePosition = C.TIME_UNSET
+    private var hasSeekedToResumePosition = false
+    private var isFullscreen = false
+    private var isInPictureInPictureMode = false
+    private var resumeVideoOnReturn = false
+    private var pausedMusicOnEntry = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityVideoPlayerBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+
+        val title = intent.getStringExtra(EXTRA_VIDEO_TITLE).orEmpty()
+        val uri = getParcelableExtra(EXTRA_VIDEO_URI)
+        val width = intent.getIntExtra(EXTRA_VIDEO_WIDTH, 0)
+        val height = intent.getIntExtra(EXTRA_VIDEO_HEIGHT, 0)
+
+        binding.videoTitle.text = title.ifBlank { getString(R.string.videos) }
+        binding.backButton.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+        binding.fullscreenButton.setOnClickListener { toggleFullscreen() }
+        binding.pipButton.setOnClickListener { enterPictureInPicture() }
+        binding.speedButton.setOnClickListener { showSpeedDialog() }
+
+        if (uri == null) {
+            finish()
+            return
+        }
+
+        pausedMusicOnEntry = MusicPlayerRemote.isPlaying
+        if (pausedMusicOnEntry) {
+            MusicPlayerRemote.pauseSong()
+        }
+
+        resumePosition = getResumePosition(uri)
+        player = ExoPlayer.Builder(this).build().also { exoPlayer ->
+            binding.playerView.player = exoPlayer
+            binding.playerView.keepScreenOn = true
+            binding.playerView.controllerShowTimeoutMs = 3000
+            binding.playerView.showController()
+            exoPlayer.setMediaItem(MediaItem.fromUri(uri))
+            exoPlayer.repeatMode = Player.REPEAT_MODE_OFF
+            exoPlayer.playWhenReady = true
+            exoPlayer.addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_READY &&
+                        !hasSeekedToResumePosition &&
+                        resumePosition > 0
+                    ) {
+                        exoPlayer.seekTo(resumePosition)
+                        hasSeekedToResumePosition = true
+                    }
+                }
+            })
+            exoPlayer.prepare()
+            exoPlayer.play()
+        }
+
+        val aspectWidth = if (width > 0) width else 16
+        val aspectHeight = if (height > 0) height else 9
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            setPictureInPictureParams(
+                PictureInPictureParams.Builder()
+                    .setAspectRatio(createPipAspectRatio(aspectWidth, aspectHeight))
+                    .build()
+            )
+        }
+
+        onBackPressedDispatcher.addCallback(
+            this,
+            object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() {
+                    finish()
+                }
+            }
+        )
+    }
+
+    private fun showSpeedDialog() {
+        val speeds = floatArrayOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
+        val labels = speeds.map { "$it×" }.toTypedArray()
+        val current = player?.playbackParameters?.speed ?: 1f
+        val selected = speeds.indexOfFirst { kotlin.math.abs(it - current) < 0.01f }.coerceAtLeast(0)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.video_playback_speed)
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                val speed = speeds[which]
+                player?.setPlaybackSpeed(speed)
+                binding.speedButton.text = labels[which]
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun toggleFullscreen() {
+        isFullscreen = !isFullscreen
+        if (isFullscreen) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            enterImmersiveMode()
+            binding.fullscreenButton.setImageResource(R.drawable.ic_fullscreen_exit)
+        } else {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            exitImmersiveMode()
+            binding.fullscreenButton.setImageResource(R.drawable.ic_fullscreen)
+        }
+    }
+
+    private fun enterImmersiveMode() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.apply {
+                hide(WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars())
+                systemBarsBehavior =
+                    WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility =
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                    View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                    View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+        }
+    }
+
+    private fun exitImmersiveMode() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.show(
+                WindowInsets.Type.statusBars() or WindowInsets.Type.navigationBars()
+            )
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+        }
+    }
+
+    private fun enterPictureInPicture() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        ) {
+            val width = intent.getIntExtra(EXTRA_VIDEO_WIDTH, 16).coerceAtLeast(1)
+            val height = intent.getIntExtra(EXTRA_VIDEO_HEIGHT, 9).coerceAtLeast(1)
+            enterPictureInPictureMode(
+                PictureInPictureParams.Builder()
+                    .setAspectRatio(createPipAspectRatio(width, height))
+                    .build()
+            )
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: android.content.res.Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        this.isInPictureInPictureMode = isInPictureInPictureMode
+        binding.overlayControls.visibility =
+            if (isInPictureInPictureMode) View.GONE else View.VISIBLE
+        binding.playerView.useController = !isInPictureInPictureMode
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            player?.isPlaying == true &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        ) {
+            enterPictureInPicture()
+        }
+    }
+
+    private fun getResumePosition(uri: Uri): Long =
+        getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getLong(resumeKey(uri), C.TIME_UNSET)
+
+    private fun saveResumePosition() {
+        val exoPlayer = player ?: return
+        val uri = getParcelableExtra(EXTRA_VIDEO_URI) ?: return
+        val position = exoPlayer.currentPosition
+        val duration = exoPlayer.duration
+        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (position > 1000L && (duration == C.TIME_UNSET || duration - position > 1000L)) {
+            prefs.edit().putLong(resumeKey(uri), position).apply()
+        } else {
+            prefs.edit().remove(resumeKey(uri)).apply()
+        }
+    }
+
+    private fun resumeKey(uri: Uri): String = "video_position:${uri}"
+
+    private fun createPipAspectRatio(width: Int, height: Int): Rational {
+        val ratio = Rational(width.coerceAtLeast(1), height.coerceAtLeast(1))
+        return when {
+            ratio.toFloat() > 2.39f -> Rational(239, 100)
+            ratio.toFloat() < 0.418f -> Rational(418, 1000)
+            else -> ratio
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getParcelableExtra(name: String): Uri? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(name, Uri::class.java)
+        } else {
+            intent.getParcelableExtra(name) as? Uri
+        }
+    }
+
+    override fun onPause() {
+        saveResumePosition()
+        if (!isInPictureInPictureMode) {
+            resumeVideoOnReturn = player?.isPlaying == true
+            if (resumeVideoOnReturn) {
+                player?.pause()
+            }
+        }
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (resumeVideoOnReturn) {
+            player?.playWhenReady = true
+            player?.play()
+            resumeVideoOnReturn = false
+        }
+    }
+
+    override fun onStop() {
+        saveResumePosition()
+        if (!isInPictureInPictureMode) {
+            player?.pause()
+        }
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        saveResumePosition()
+        binding.playerView.player = null
+        player?.release()
+        player = null
+        if (pausedMusicOnEntry) {
+            MusicPlayerRemote.resumePlaying()
+        }
+        super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_VIDEO_URI = "extra_video_uri"
+        const val EXTRA_VIDEO_TITLE = "extra_video_title"
+        const val EXTRA_VIDEO_WIDTH = "extra_video_width"
+        const val EXTRA_VIDEO_HEIGHT = "extra_video_height"
+        private const val PREFS = "retro_plus_video_player"
+    }
+}
