@@ -35,7 +35,7 @@ import code.name.monkey.retromusic.databinding.ActivityVideoPlayerBinding
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 class VideoPlayerActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityVideoPlayerBinding
