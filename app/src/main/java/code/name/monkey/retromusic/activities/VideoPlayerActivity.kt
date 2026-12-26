@@ -27,6 +27,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import code.name.monkey.retromusic.R
@@ -34,6 +35,7 @@ import code.name.monkey.retromusic.databinding.ActivityVideoPlayerBinding
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
+@UnstableApi
 class VideoPlayerActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityVideoPlayerBinding
