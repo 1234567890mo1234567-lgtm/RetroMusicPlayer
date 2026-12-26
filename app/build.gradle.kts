@@ -15,6 +15,9 @@ android {
     defaultConfig {
         minSdk = 24
         targetSdk = 36
+        ndk {
+            abiFilters += listOf("x86", "x86_64", "armeabi-v7a", "arm64-v8a")
+        }
 
         vectorDrawables {
             useSupportLibrary = true
@@ -72,6 +75,9 @@ android {
         buildConfig = true
     }
     packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
         resources {
             excludes += listOf(
                 "META-INF/LICENSE",
@@ -176,6 +182,8 @@ dependencies {
 
     implementation(libs.androidx.exoplayer)
     implementation(libs.androidx.media3.ui)
+    implementation(libs.youtubedl.android)
+    implementation(libs.youtubedl.ffmpeg)
 }
 
 fun getProperties(fileName: String): Properties? {

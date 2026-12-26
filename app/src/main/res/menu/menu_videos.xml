@@ -9,6 +9,11 @@
         app:showAsAction="ifRoom" />
 
     <item
+        android:id="@+id/action_download_link"
+        android:title="@string/download_from_link"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_video_sort"
         android:icon="@drawable/ic_sort"
         android:title="@string/action_sort_order"

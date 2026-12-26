@@ -548,5 +548,40 @@
     <string name="video_picture_in_picture">Picture-in-picture</string>
     <string name="video_playback_speed">Playback speed</string>
     <string name="back">Back</string>
+    <string name="download_from_link">Download from link</string>
+    <string name="download_media_type">Download as</string>
+    <string name="download_video">Video</string>
+    <string name="download_audio">Audio (MP3)</string>
+    <string name="download_quality">Quality</string>
+    <string name="download_audio_quality">Audio quality</string>
+    <string name="download_quality_best">Best available</string>
+    <string name="download_quality_1080">Up to 1080p</string>
+    <string name="download_quality_720">Up to 720p</string>
+    <string name="download_quality_480">Up to 480p</string>
+    <string name="download_audio_quality_best">Best audio</string>
+    <string name="download_audio_quality_medium">Medium audio</string>
+    <string name="download_audio_quality_low">Smaller audio file</string>
+    <string name="download_start">Download</string>
+    <string name="download_url_hint">Paste or share a video link</string>
+    <string name="download_url_invalid">Enter a valid http or https link</string>
+    <string name="download_status_ready">Ready to download</string>
+    <string name="download_status_progress">%1$d%% · %2$s</string>
+    <string name="download_status_complete">Download completed in Downloads/Retro Plus</string>
+    <string name="download_status_failed">Download failed: %1$s</string>
+    <string name="download_status_initializing">Preparing downloader…</string>
+    <string name="download_location_unavailable">Could not create the download folder</string>
+    <string name="download_eta">%1$d min %2$d sec remaining</string>
+    <string name="download_storage_permission_required">Storage permission is required to save downloads.</string>
+    <string-array name="download_video_qualities">
+        <item>@string/download_quality_best</item>
+        <item>@string/download_quality_1080</item>
+        <item>@string/download_quality_720</item>
+        <item>@string/download_quality_480</item>
+    </string-array>
+    <string-array name="download_audio_qualities">
+        <item>@string/download_audio_quality_best</item>
+        <item>@string/download_audio_quality_medium</item>
+        <item>@string/download_audio_quality_low</item>
+    </string-array>
 
 </resources>

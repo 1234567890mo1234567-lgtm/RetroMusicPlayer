@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.navigation.contains
 import androidx.navigation.ui.setupWithNavController
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.DownloadActivity
 import code.name.monkey.retromusic.activities.base.AbsCastActivity
 import code.name.monkey.retromusic.extensions.*
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
@@ -52,6 +53,7 @@ class MainActivity : AbsCastActivity() {
         AppRater.appLaunched(this)
 
         setupNavigationController()
+        handleSharedLink(intent)
 
         WhatsNewFragment.showChangeLog(this)
     }
@@ -119,12 +121,28 @@ class MainActivity : AbsCastActivity() {
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
+        if (intent != null) {
+            setIntent(intent)
+            handleSharedLink(intent)
+        }
         val expand = intent?.extra<Boolean>(EXPAND_PANEL)?.value ?: false
         if (expand && PreferenceUtil.isExpandPanel) {
             fromNotification = true
             slidingPanel.bringToFront()
             expandPanel()
             intent?.removeExtra(EXPAND_PANEL)
+        }
+
+        private fun handleSharedLink(intent: Intent) {
+            if (intent.action != Intent.ACTION_SEND) return
+            val sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim()
+            if (!sharedText.isNullOrBlank()) {
+                startActivity(
+                    Intent(this, DownloadActivity::class.java)
+                        .putExtra(DownloadActivity.EXTRA_SHARED_URL, sharedText)
+                )
+            }
+            setIntent(Intent())
         }
     }
 
