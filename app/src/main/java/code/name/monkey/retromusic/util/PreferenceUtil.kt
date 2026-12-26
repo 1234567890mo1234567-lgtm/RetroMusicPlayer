@@ -142,8 +142,9 @@ object PreferenceUtil {
         CategoryInfo(CategoryInfo.Category.Home, true),
         CategoryInfo(CategoryInfo.Category.Songs, true),
         CategoryInfo(CategoryInfo.Category.Albums, true),
-        CategoryInfo(CategoryInfo.Category.Artists, true),
+        CategoryInfo(CategoryInfo.Category.Videos, true),
         CategoryInfo(CategoryInfo.Category.Playlists, true),
+        CategoryInfo(CategoryInfo.Category.Artists, false),
         CategoryInfo(CategoryInfo.Category.Genres, false),
         CategoryInfo(CategoryInfo.Category.Folder, false),
         CategoryInfo(CategoryInfo.Category.Search, false)
@@ -159,7 +160,14 @@ object PreferenceUtil {
                 gson.toJson(defaultCategories, collectionType)
             )
             return try {
-                Gson().fromJson(data, collectionType)
+                val list = Gson().fromJson<List<CategoryInfo>>(data, collectionType).toMutableList()
+                val existing = list.map { it.category }.toSet()
+                for (defaultInfo in defaultCategories) {
+                    if (defaultInfo.category !in existing) {
+                        list.add(CategoryInfo(defaultInfo.category, false))
+                    }
+                }
+                list
             } catch (e: JsonSyntaxException) {
                 e.printStackTrace()
                 return defaultCategories

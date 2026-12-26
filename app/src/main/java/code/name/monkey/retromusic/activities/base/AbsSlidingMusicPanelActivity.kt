@@ -467,6 +467,7 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
         val currentTabs: List<CategoryInfo> = PreferenceUtil.libraryCategory
         for (tab in currentTabs) {
             if (tab.visible) {
+                if (binding.navigationView.menu.size >= 5) break
                 val menu = tab.category
                 binding.navigationView.menu.add(0, menu.id, 0, menu.stringRes)
                     .setIcon(menu.icon)
