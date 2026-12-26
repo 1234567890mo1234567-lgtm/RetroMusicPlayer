@@ -59,9 +59,11 @@ android {
     productFlavors {
         create("normal") {
             dimension = "version"
+            applicationIdSuffix = ".plus"
         }
         create("fdroid") {
             dimension = "version"
+            applicationIdSuffix = ".plus"
         }
     }
 
