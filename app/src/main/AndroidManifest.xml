@@ -149,6 +149,14 @@
             android:exported="false"
             android:label="@string/download_from_link" />
         <activity
+            android:name=".activities.DownloadQueueActivity"
+            android:exported="false"
+            android:label="@string/downloads" />
+        <service
+            android:name=".downloads.DownloadQueueService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+        <activity
             android:name=".activities.VideoPlayerActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
             android:exported="false"

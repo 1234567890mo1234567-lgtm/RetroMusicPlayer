@@ -1,0 +1,282 @@
+/*
+ * Copyright (c) 2026 Retro Plus contributors.
+ * Based on Retro Music Player (GPL-3.0).
+ *
+ * Licensed under the GNU General Public License v3
+ */
+package code.name.monkey.retromusic.downloads
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.os.Build
+import android.os.Environment
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.DownloadQueueActivity
+import com.yausername.ffmpeg.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class DownloadQueueService : Service() {
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var worker: Job? = null
+    private var activeId: String? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        DownloadQueueStore.initialize(this)
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        super.onStartCommand(intent, flags, startId)
+        startForegroundCompat()
+        when (intent?.action) {
+            ACTION_ENQUEUE -> {
+                val url = intent.getStringExtra(EXTRA_URL)
+                if (!url.isNullOrBlank()) {
+                    DownloadQueueStore.enqueue(
+                        url,
+                        intent.getBooleanExtra(EXTRA_AUDIO, false),
+                        intent.getIntExtra(EXTRA_QUALITY, 0)
+                    )
+                }
+                processQueue()
+            }
+            ACTION_PAUSE -> {
+                pause(intent.getStringExtra(EXTRA_ID))
+                processQueue()
+            }
+            ACTION_RESUME, ACTION_RETRY -> {
+                intent.getStringExtra(EXTRA_ID)?.let { id ->
+                    DownloadQueueStore.update(id) {
+                        it.copy(status = DownloadStatus.QUEUED, statusText = "")
+                    }
+                }
+                processQueue()
+            }
+            ACTION_CANCEL -> {
+                cancelDownload(intent.getStringExtra(EXTRA_ID))
+                processQueue()
+            }
+            ACTION_PROCESS -> processQueue()
+            else -> processQueue()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun processQueue() {
+        if (worker?.isActive == true) return
+        worker = serviceScope.launch {
+            while (true) {
+                val item = DownloadQueueStore.nextQueued() ?: break
+                activeId = item.id
+                DownloadQueueStore.update(item.id) {
+                    it.copy(status = DownloadStatus.DOWNLOADING, statusText = "")
+                }
+                try {
+                    withContext(Dispatchers.IO) { executeDownload(item) }
+                    DownloadQueueStore.update(item.id) {
+                        it.copy(
+                            status = DownloadStatus.COMPLETED,
+                            progress = 100,
+                            statusText = ""
+                        )
+                    }
+                } catch (error: Exception) {
+                    val current = DownloadQueueStore.get(item.id)
+                    if (current?.status == DownloadStatus.DOWNLOADING) {
+                        DownloadQueueStore.update(item.id) {
+                            it.copy(
+                                status = DownloadStatus.FAILED,
+                                statusText = error.message ?: error.javaClass.simpleName
+                            )
+                        }
+                    }
+                } finally {
+                    activeId = null
+                    updateNotification()
+                }
+            }
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
+    }
+
+    private fun executeDownload(item: DownloadItem) {
+        val outputDirectory = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            DOWNLOAD_DIRECTORY
+        )
+        if (!outputDirectory.exists() && !outputDirectory.mkdirs()) {
+            throw IllegalStateException(getString(R.string.download_location_unavailable))
+        }
+        YoutubeDL.getInstance().init(applicationContext)
+        if (item.isAudio) {
+            FFmpeg.getInstance().init(applicationContext)
+        }
+        val request = createRequest(item, outputDirectory)
+        YoutubeDL.getInstance().execute(request, PROCESS_PREFIX + item.id) { progress, eta, line ->
+            val percent = progress.toInt().coerceIn(0, 100)
+            DownloadQueueStore.update(item.id) {
+                it.copy(progress = percent, statusText = line.ifBlank { formatEta(eta) })
+            }
+            serviceScope.launch(Dispatchers.Main) { updateNotification() }
+        }
+    }
+
+    private fun createRequest(item: DownloadItem, outputDirectory: File): YoutubeDLRequest {
+        val request = YoutubeDLRequest(item.url)
+            .addOption("--no-playlist")
+            .addOption("--newline")
+            .addOption("--continue")
+            .addOption("-o", File(outputDirectory, "%(title).180B.%(ext)s").absolutePath)
+        if (item.isAudio) {
+            request.addOption("-f", "bestaudio/best")
+                .addOption("--extract-audio")
+                .addOption("--audio-format", "mp3")
+                .addOption(
+                    "--audio-quality",
+                    when (item.quality) {
+                        1 -> "5"
+                        2 -> "9"
+                        else -> "0"
+                    }
+                )
+        } else {
+            request.addOption(
+                "-f",
+                when (item.quality) {
+                    1 -> "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best"
+                    2 -> "bestvideo[height<=720]+bestaudio/best[height<=720]/best"
+                    3 -> "bestvideo[height<=480]+bestaudio/best[height<=480]/best"
+                    else -> "bestvideo*+bestaudio/best"
+                }
+            ).addOption("--merge-output-format", "mp4")
+        }
+        return request
+    }
+
+    private fun pause(id: String?) {
+        if (id == null) return
+        DownloadQueueStore.update(id) {
+            it.copy(status = DownloadStatus.PAUSED, statusText = "")
+        }
+        if (activeId == id) {
+            YoutubeDL.getInstance().destroyProcessById(PROCESS_PREFIX + id)
+        }
+    }
+
+    private fun cancelDownload(id: String?) {
+        if (id == null) return
+        DownloadQueueStore.update(id) {
+            it.copy(status = DownloadStatus.CANCELLED, statusText = "")
+        }
+        if (activeId == id) {
+            YoutubeDL.getInstance().destroyProcessById(PROCESS_PREFIX + id)
+        }
+    }
+
+    private fun startForegroundCompat() {
+        val notification = buildNotification()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun updateNotification() {
+        val notificationManager = getSystemService(NotificationManager::class.java)
+        notificationManager.notify(NOTIFICATION_ID, buildNotification())
+    }
+
+    private fun buildNotification(): Notification {
+        val openQueue = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, DownloadQueueActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val current = activeId?.let(DownloadQueueStore::get)
+        val activeCount = DownloadQueueStore.all().count {
+            it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.DOWNLOADING
+        }
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_download)
+            .setContentTitle(getString(R.string.download_notification_title))
+            .setContentText(
+                current?.let {
+                    getString(R.string.download_status_downloading, it.progress)
+                } ?: resources.getQuantityString(
+                    R.plurals.downloads_in_queue,
+                    activeCount,
+                    activeCount
+                )
+            )
+            .setContentIntent(openQueue)
+            .setOngoing(activeCount > 0)
+            .setOnlyAlertOnce(true)
+            .setProgress(100, current?.progress ?: 0, current == null)
+            .build()
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            getSystemService(NotificationManager::class.java).createNotificationChannel(
+                NotificationChannel(
+                    CHANNEL_ID,
+                    getString(R.string.download_notification_channel),
+                    NotificationManager.IMPORTANCE_LOW
+                )
+            )
+        }
+    }
+
+    private fun formatEta(seconds: Long): String {
+        val safeSeconds = seconds.coerceAtLeast(0)
+        return getString(R.string.download_eta, safeSeconds / 60, safeSeconds % 60)
+    }
+
+    override fun onDestroy() {
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val ACTION_ENQUEUE = "code.name.monkey.retromusic.downloads.ENQUEUE"
+        const val ACTION_PAUSE = "code.name.monkey.retromusic.downloads.PAUSE"
+        const val ACTION_RESUME = "code.name.monkey.retromusic.downloads.RESUME"
+        const val ACTION_RETRY = "code.name.monkey.retromusic.downloads.RETRY"
+        const val ACTION_CANCEL = "code.name.monkey.retromusic.downloads.CANCEL"
+        const val ACTION_PROCESS = "code.name.monkey.retromusic.downloads.PROCESS"
+        const val EXTRA_URL = "extra_url"
+        const val EXTRA_AUDIO = "extra_audio"
+        const val EXTRA_QUALITY = "extra_quality"
+        const val EXTRA_ID = "extra_download_id"
+        private const val DOWNLOAD_DIRECTORY = "Retro Plus"
+        private const val PROCESS_PREFIX = "retro-plus-download-"
+        private const val CHANNEL_ID = "retro_plus_downloads"
+        private const val NOTIFICATION_ID = 8042
+    }
+}

@@ -572,6 +572,27 @@
     <string name="download_location_unavailable">Could not create the download folder</string>
     <string name="download_eta">%1$d min %2$d sec remaining</string>
     <string name="download_storage_permission_required">Storage permission is required to save downloads.</string>
+    <string name="download_added_to_queue">Added to download queue</string>
+    <string name="open_downloads">Open downloads</string>
+    <string name="downloads">Downloads</string>
+    <string name="download_pause">Pause</string>
+    <string name="download_resume">Resume</string>
+    <string name="download_cancel">Cancel</string>
+    <string name="download_retry">Retry</string>
+    <string name="download_queue_empty">No downloads yet</string>
+    <string name="download_status_queued">Queued</string>
+    <string name="download_status_paused">Paused</string>
+    <string name="download_status_cancelled">Cancelled</string>
+    <string name="download_status_downloading">Downloading · %1$d%%</string>
+    <string name="download_notification_channel">Downloads</string>
+    <string name="download_notification_title">Retro Plus downloads</string>
+    <plurals name="downloads_in_queue">
+        <item quantity="one">%d download in queue</item>
+        <item quantity="other">%d downloads in queue</item>
+    </plurals>
+    <string name="download_status_completed">Completed</string>
+    <string name="download_status_failed_label">Failed · %1$s</string>
+    <string name="download_status_cancelled_label">Cancelled</string>
     <string-array name="download_video_qualities">
         <item>@string/download_quality_best</item>
         <item>@string/download_quality_1080</item>

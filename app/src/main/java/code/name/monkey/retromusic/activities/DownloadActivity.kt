@@ -15,29 +15,19 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.view.View
 import android.widget.ArrayAdapter
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
-import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityDownloadBinding
-import com.yausername.ffmpeg.FFmpeg
-import com.yausername.youtubedl_android.YoutubeDL
-import com.yausername.youtubedl_android.YoutubeDLRequest
-import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import code.name.monkey.retromusic.downloads.DownloadQueueService
 
 class DownloadActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityDownloadBinding
-    private var downloadJob: Job? = null
     private var selectedQuality = 0
     private val storagePermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -85,6 +75,9 @@ class DownloadActivity : AppCompatActivity() {
                 override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
             }
         binding.downloadButton.setOnClickListener { startDownload() }
+        binding.downloadsButton.setOnClickListener {
+            startActivity(android.content.Intent(this, DownloadQueueActivity::class.java))
+        }
         binding.downloadStatus.setText(R.string.download_status_ready)
     }
 
@@ -98,8 +91,6 @@ class DownloadActivity : AppCompatActivity() {
         }
 
     private fun startDownload() {
-        if (downloadJob?.isActive == true) return
-
         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q &&
             ContextCompat.checkSelfPermission(
                 this,
@@ -117,91 +108,15 @@ class DownloadActivity : AppCompatActivity() {
         }
         binding.urlLayout.error = null
 
-        val outputDirectory = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            DOWNLOAD_DIRECTORY
-        )
-        if (!outputDirectory.exists() && !outputDirectory.mkdirs()) {
-            binding.downloadStatus.text = getString(
-                R.string.download_status_failed,
-                getString(R.string.download_location_unavailable)
-            )
-            return
+        val intent = android.content.Intent(this, DownloadQueueService::class.java).apply {
+            action = DownloadQueueService.ACTION_ENQUEUE
+            putExtra(DownloadQueueService.EXTRA_URL, url)
+            putExtra(DownloadQueueService.EXTRA_AUDIO, binding.audioRadio.isChecked)
+            putExtra(DownloadQueueService.EXTRA_QUALITY, selectedQuality)
         }
-
-        binding.downloadButton.isEnabled = false
-        binding.progress.isVisible = true
-        binding.progress.progress = 0
-        binding.downloadStatus.setText(R.string.download_status_initializing)
-
-        val isAudio = binding.audioRadio.isChecked
-        val quality = selectedQuality
-        downloadJob = lifecycleScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    YoutubeDL.getInstance().init(applicationContext)
-                    FFmpeg.getInstance().init(applicationContext)
-                    val request = createRequest(url, isAudio, quality, outputDirectory)
-                    YoutubeDL.getInstance().execute(request, PROCESS_ID) { progress, eta, line ->
-                        runOnUiThread {
-                            binding.progress.progress = progress.toInt().coerceIn(0, 100)
-                            binding.downloadStatus.text = line.ifBlank {
-                                getString(
-                                    R.string.download_status_progress,
-                                    progress.toInt().coerceIn(0, 100),
-                                    formatEta(eta)
-                                )
-                            }
-                        }
-                    }
-                }
-                binding.progress.progress = 100
-                binding.downloadStatus.setText(R.string.download_status_complete)
-            } catch (error: Exception) {
-                binding.downloadStatus.text = getString(
-                    R.string.download_status_failed,
-                    error.message ?: error.javaClass.simpleName
-                )
-            } finally {
-                binding.downloadButton.isEnabled = true
-            }
-        }
-    }
-
-    private fun createRequest(
-        url: String,
-        isAudio: Boolean,
-        quality: Int,
-        outputDirectory: File
-    ): YoutubeDLRequest {
-        val request = YoutubeDLRequest(url)
-            .addOption("--no-playlist")
-            .addOption("--newline")
-            .addOption("-o", File(outputDirectory, "%(title).180B.%(ext)s").absolutePath)
-        if (isAudio) {
-            request.addOption("-f", "bestaudio/best")
-                .addOption("--extract-audio")
-                .addOption("--audio-format", "mp3")
-                .addOption(
-                    "--audio-quality",
-                    when (quality) {
-                        1 -> "5"
-                        2 -> "9"
-                        else -> "0"
-                    }
-                )
-        } else {
-            request.addOption(
-                "-f",
-                when (quality) {
-                    1 -> "bestvideo[height<=1080]+bestaudio/best[height<=1080]/best"
-                    2 -> "bestvideo[height<=720]+bestaudio/best[height<=720]/best"
-                    3 -> "bestvideo[height<=480]+bestaudio/best[height<=480]/best"
-                    else -> "bestvideo*+bestaudio/best"
-                }
-            ).addOption("--merge-output-format", "mp4")
-        }
-        return request
+        androidx.core.content.ContextCompat.startForegroundService(this, intent)
+        binding.downloadStatus.setText(R.string.download_added_to_queue)
+        binding.progress.isVisible = false
     }
 
     private fun isHttpUrl(value: String): Boolean {
@@ -212,23 +127,8 @@ class DownloadActivity : AppCompatActivity() {
     private fun extractUrl(value: String): String? =
         URL_PATTERN.find(value)?.value?.trimEnd('.', ',', ')', ']', '}', '!', '?')
 
-    private fun formatEta(seconds: Long): String {
-        val minutes = seconds.coerceAtLeast(0) / 60
-        val remainingSeconds = seconds.coerceAtLeast(0) % 60
-        return getString(R.string.download_eta, minutes, remainingSeconds)
-    }
-
-    override fun onDestroy() {
-        if (isFinishing && downloadJob?.isActive == true) {
-            YoutubeDL.getInstance().destroyProcessById(PROCESS_ID)
-        }
-        super.onDestroy()
-    }
-
     companion object {
         const val EXTRA_SHARED_URL = "extra_shared_url"
-        private const val DOWNLOAD_DIRECTORY = "Retro Plus"
-        private const val PROCESS_ID = "retro-plus-link-download"
         private val URL_PATTERN = Regex("https?://[^\\s<>]+", RegexOption.IGNORE_CASE)
     }
 }
