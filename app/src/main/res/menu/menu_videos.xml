@@ -9,6 +9,26 @@
         app:showAsAction="ifRoom" />
 
     <item
+        android:id="@+id/action_download_link"
+        android:title="@string/download_from_link"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_downloads"
+        android:title="@string/downloads"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_search_downloads"
+        android:title="@string/search_downloads"
+        app:showAsAction="never" />
+
+    <item
+        android:id="@+id/action_ytdlp_terminal"
+        android:title="@string/ytdlp_terminal"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_video_sort"
         android:icon="@drawable/ic_sort"
         android:title="@string/action_sort_order"

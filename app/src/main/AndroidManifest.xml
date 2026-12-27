@@ -25,6 +25,7 @@
     <uses-permission android:name="android.permission.BROADCAST_STICKY" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission
         android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
@@ -40,6 +41,7 @@
         android:appCategory="audio"
         android:configChanges="locale|layoutDirection"
         android:enableOnBackInvokedCallback="true"
+        android:extractNativeLibs="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:localeConfig="@xml/locales_config"
@@ -136,14 +138,54 @@
 
                 <data android:mimeType="vnd.android.cursor.dir/audio" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
+        <activity
+            android:name=".activities.DownloadActivity"
+            android:exported="false"
+            android:label="@string/download_from_link" />
+        <activity
+            android:name=".activities.DownloadQueueActivity"
+            android:exported="false"
+            android:label="@string/downloads" />
+        <activity
+            android:name=".activities.DownloadSearchActivity"
+            android:exported="false"
+            android:label="@string/search_downloads" />
+        <activity
+            android:name=".activities.YtDlpTerminalActivity"
+            android:exported="false"
+            android:label="@string/ytdlp_terminal" />
+        <service
+            android:name=".downloads.DownloadQueueService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
         <activity
             android:name=".activities.VideoPlayerActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout"
-            android:exported="false"
+            android:exported="true"
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.RetroMusic" />
+            android:theme="@style/Theme.RetroMusic">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:scheme="content"
+                    android:mimeType="video/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data
+                    android:scheme="file"
+                    android:mimeType="video/*" />
+            </intent-filter>
+        </activity>
         <activity android:name=".activities.tageditor.AlbumTagEditorActivity" />
         <activity android:name=".activities.tageditor.SongTagEditorActivity" />
         <activity android:name=".activities.SupportDevelopmentActivity" />

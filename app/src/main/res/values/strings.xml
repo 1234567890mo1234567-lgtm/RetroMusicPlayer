@@ -548,5 +548,83 @@
     <string name="video_picture_in_picture">Picture-in-picture</string>
     <string name="video_playback_speed">Playback speed</string>
     <string name="back">Back</string>
+    <string name="download_from_link">Download from link</string>
+    <string name="download_media_type">Download as</string>
+    <string name="download_video">Video</string>
+    <string name="download_audio">Audio (MP3)</string>
+    <string name="download_quality">Quality</string>
+    <string name="download_audio_quality">Audio quality</string>
+    <string name="download_quality_best">Best available</string>
+    <string name="download_quality_1080">Up to 1080p</string>
+    <string name="download_quality_720">Up to 720p</string>
+    <string name="download_quality_480">Up to 480p</string>
+    <string name="download_audio_quality_best">Best audio</string>
+    <string name="download_audio_quality_medium">Medium audio</string>
+    <string name="download_audio_quality_low">Smaller audio file</string>
+    <string name="download_start">Download</string>
+    <string name="download_url_hint">Paste or share a video link</string>
+    <string name="download_url_invalid">Enter a valid http or https link</string>
+    <string name="download_status_ready">Ready to download</string>
+    <string name="download_status_progress">%1$d%% · %2$s</string>
+    <string name="download_status_complete">Download completed in Downloads/Retro Plus</string>
+    <string name="download_status_failed">Download failed: %1$s</string>
+    <string name="download_status_initializing">Preparing downloader…</string>
+    <string name="download_location_unavailable">Could not create the download folder</string>
+    <string name="download_eta">%1$d min %2$d sec remaining</string>
+    <string name="download_storage_permission_required">Storage permission is required to save downloads.</string>
+    <string name="download_added_to_queue">Added to download queue</string>
+    <string name="open_downloads">Open downloads</string>
+    <string name="downloads">Downloads</string>
+    <string name="download_pause">Pause</string>
+    <string name="download_resume">Resume</string>
+    <string name="download_cancel">Cancel</string>
+    <string name="download_retry">Retry</string>
+    <string name="download_queue_empty">No downloads yet</string>
+    <string name="download_status_queued">Queued</string>
+    <string name="download_status_paused">Paused</string>
+    <string name="download_status_cancelled">Cancelled</string>
+    <string name="download_status_downloading">Downloading · %1$d%%</string>
+    <string name="download_notification_channel">Downloads</string>
+    <string name="download_notification_title">Retro Plus downloads</string>
+    <string name="search_downloads">Search online</string>
+    <string name="download_search_hint">Search YouTube videos</string>
+    <string name="download_search_empty">Search for videos to download</string>
+    <string name="download_search_no_results">No videos found</string>
+    <string name="download_search_failed">Search failed: %1$s</string>
+    <string name="download_search_button">Search</string>
+    <string name="download_searching">Searching…</string>
+    <string name="download_search_source">YouTube</string>
+    <string name="download_search_duration">%1$d:%2$02d</string>
+    <string name="ytdlp_terminal">yt-dlp terminal</string>
+    <string name="ytdlp_terminal_hint">Enter yt-dlp arguments, for example: --version or -F https://example.com/video</string>
+    <string name="ytdlp_terminal_run">Run command</string>
+    <string name="ytdlp_terminal_stop">Stop</string>
+    <string name="ytdlp_terminal_running">Running yt-dlp…</string>
+    <string name="ytdlp_terminal_ready">Enter a yt-dlp command</string>
+    <string name="ytdlp_terminal_completed">Command completed (exit code %1$d)</string>
+    <string name="ytdlp_terminal_failed">Command failed: %1$s</string>
+    <string name="ytdlp_terminal_invalid_quotes">Check the command quotes and try again.</string>
+    <string name="ytdlp_terminal_stopped">Command stopped</string>
+    <plurals name="downloads_in_queue">
+        <item quantity="one">%d download in queue</item>
+        <item quantity="other">%d downloads in queue</item>
+    </plurals>
+    <string name="download_status_completed">Completed</string>
+    <string name="download_status_failed_label">Failed · %1$s</string>
+    <string name="download_status_cancelled_label">Cancelled</string>
+    <string name="download_publish_failed">Could not publish %1$s to Downloads</string>
+    <string name="download_files_published">Saved %1$d file(s) to Downloads/Retro Plus</string>
+    <string name="download_command_completed">Command completed</string>
+    <string-array name="download_video_qualities">
+        <item>@string/download_quality_best</item>
+        <item>@string/download_quality_1080</item>
+        <item>@string/download_quality_720</item>
+        <item>@string/download_quality_480</item>
+    </string-array>
+    <string-array name="download_audio_qualities">
+        <item>@string/download_audio_quality_best</item>
+        <item>@string/download_audio_quality_medium</item>
+        <item>@string/download_audio_quality_low</item>
+    </string-array>
 
 </resources>
