@@ -81,6 +81,9 @@ class DownloadActivity : AppCompatActivity() {
         binding.searchButton.setOnClickListener {
             startActivity(android.content.Intent(this, DownloadSearchActivity::class.java))
         }
+        binding.terminalButton.setOnClickListener {
+            startActivity(android.content.Intent(this, YtDlpTerminalActivity::class.java))
+        }
         binding.downloadStatus.setText(R.string.download_status_ready)
     }
 

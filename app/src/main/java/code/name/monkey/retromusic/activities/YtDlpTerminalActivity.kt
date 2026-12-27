@@ -1,0 +1,212 @@
+/*
+ * Copyright (c) 2026 Retro Plus contributors.
+ * Based on Retro Music Player (GPL-3.0).
+ *
+ * Licensed under the GNU General Public License v3
+ */
+package code.name.monkey.retromusic.activities
+
+import android.os.Bundle
+import android.os.Environment
+import android.view.View
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
+import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.databinding.ActivityYtdlpTerminalBinding
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+class YtDlpTerminalActivity : AppCompatActivity() {
+
+    private lateinit var binding: ActivityYtdlpTerminalBinding
+    private var commandJob: Job? = null
+    private var processId: String? = null
+    private val output = StringBuilder()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        binding = ActivityYtdlpTerminalBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        setSupportActionBar(binding.toolbar)
+        supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        binding.toolbar.setNavigationOnClickListener { finish() }
+
+        binding.status.setText(R.string.ytdlp_terminal_ready)
+        binding.runButton.setOnClickListener { runCommand() }
+        binding.stopButton.setOnClickListener { stopCommand() }
+    }
+
+    private fun runCommand() {
+        if (commandJob?.isActive == true) return
+
+        val args = try {
+            tokenize(binding.commandInput.text?.toString().orEmpty())
+        } catch (_: IllegalArgumentException) {
+            binding.status.setText(R.string.ytdlp_terminal_invalid_quotes)
+            return
+        }
+        if (args.isEmpty()) {
+            binding.status.setText(R.string.ytdlp_terminal_ready)
+            return
+        }
+
+        val commandArgs = if (args.firstOrNull()?.substringAfterLast('/') == "yt-dlp") {
+            args.drop(1)
+        } else {
+            args
+        }
+        if (commandArgs.isEmpty()) {
+            binding.status.setText(R.string.ytdlp_terminal_ready)
+            return
+        }
+
+        output.clear()
+        binding.output.text = ""
+        binding.progress.isVisible = true
+        binding.runButton.isEnabled = false
+        binding.stopButton.isVisible = true
+        binding.status.setText(R.string.ytdlp_terminal_running)
+        appendOutput("$ yt-dlp ${commandArgs.joinToString(" ")}\n")
+        val commandProcessId = "retro-plus-terminal-${UUID.randomUUID()}"
+        processId = commandProcessId
+
+        commandJob = lifecycleScope.launch {
+            try {
+                val response = withContext(Dispatchers.IO) {
+                    val outputDirectory = File(
+                        Environment.getExternalStoragePublicDirectory(
+                            Environment.DIRECTORY_DOWNLOADS
+                        ),
+                        DOWNLOAD_DIRECTORY
+                    )
+                    if (!outputDirectory.exists() && !outputDirectory.mkdirs()) {
+                        throw IllegalStateException(
+                            getString(R.string.download_location_unavailable)
+                        )
+                    }
+                    YoutubeDL.getInstance().init(applicationContext)
+                    val request = YoutubeDLRequest(emptyList())
+                        .addOption(
+                            "-o",
+                            File(outputDirectory, "%(title).180B.%(ext)s").absolutePath
+                        )
+                        .addCommands(commandArgs)
+                    YoutubeDL.getInstance().execute(request, commandProcessId) { progress, eta, line ->
+                        runOnUiThread {
+                            val percent = progress.toInt().coerceIn(0, 100)
+                            binding.progress.progress = percent
+                            appendOutput(
+                                line.ifBlank {
+                                    getString(
+                                        R.string.download_status_progress,
+                                        percent,
+                                        formatEta(eta)
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+                if (response.out.isNotBlank()) appendOutput(response.out)
+                if (response.err.isNotBlank()) appendOutput(response.err)
+                binding.status.text = getString(
+                    R.string.ytdlp_terminal_completed,
+                    response.exitCode
+                )
+            } catch (error: CancellationException) {
+                binding.status.setText(R.string.ytdlp_terminal_stopped)
+                throw error
+            } catch (error: Exception) {
+                val message = error.message ?: error.javaClass.simpleName
+                appendOutput(message)
+                binding.status.text = getString(R.string.ytdlp_terminal_failed, message)
+            } finally {
+                processId = null
+                binding.progress.isVisible = false
+                binding.runButton.isEnabled = true
+                binding.stopButton.isVisible = false
+            }
+        }
+    }
+
+    private fun stopCommand() {
+        processId?.let(YoutubeDL.getInstance()::destroyProcessById)
+        commandJob?.cancel()
+    }
+
+    private fun appendOutput(text: String) {
+        if (text.isBlank()) return
+        output.append(text.trimEnd()).append('\n')
+        if (output.length > MAX_OUTPUT_LENGTH) {
+            output.delete(0, output.length - MAX_OUTPUT_LENGTH)
+        }
+        binding.output.text = output.toString()
+        binding.outputScroll.post { binding.outputScroll.fullScroll(View.FOCUS_DOWN) }
+    }
+
+    private fun tokenize(command: String): List<String> {
+        val arguments = mutableListOf<String>()
+        val token = StringBuilder()
+        var quote: Char? = null
+        var escaping = false
+        var tokenStarted = false
+
+        for (character in command) {
+            when {
+                escaping -> {
+                    token.append(character)
+                    escaping = false
+                    tokenStarted = true
+                }
+                character == '\\' && quote != '\'' -> {
+                    escaping = true
+                    tokenStarted = true
+                }
+                quote != null && character == quote -> quote = null
+                quote == null && (character == '"' || character == '\'') -> {
+                    quote = character
+                    tokenStarted = true
+                }
+                quote == null && character.isWhitespace() -> {
+                    if (tokenStarted) {
+                        arguments += token.toString()
+                        token.clear()
+                        tokenStarted = false
+                    }
+                }
+                else -> {
+                    token.append(character)
+                    tokenStarted = true
+                }
+            }
+        }
+        require(!escaping && quote == null) { "Unclosed command quote" }
+        if (tokenStarted) arguments += token.toString()
+        return arguments
+    }
+
+    private fun formatEta(seconds: Long): String {
+        val safeSeconds = seconds.coerceAtLeast(0)
+        return getString(R.string.download_eta, safeSeconds / 60, safeSeconds % 60)
+    }
+
+    override fun onDestroy() {
+        processId?.let(YoutubeDL.getInstance()::destroyProcessById)
+        commandJob?.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val DOWNLOAD_DIRECTORY = "Retro Plus"
+        private const val MAX_OUTPUT_LENGTH = 100_000
+    }
+}

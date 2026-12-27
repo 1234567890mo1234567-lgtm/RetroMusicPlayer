@@ -156,6 +156,10 @@
             android:name=".activities.DownloadSearchActivity"
             android:exported="false"
             android:label="@string/search_downloads" />
+        <activity
+            android:name=".activities.YtDlpTerminalActivity"
+            android:exported="false"
+            android:label="@string/ytdlp_terminal" />
         <service
             android:name=".downloads.DownloadQueueService"
             android:exported="false"

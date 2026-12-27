@@ -595,6 +595,16 @@
     <string name="download_searching">Searching…</string>
     <string name="download_search_source">YouTube</string>
     <string name="download_search_duration">%1$d:%2$02d</string>
+    <string name="ytdlp_terminal">yt-dlp terminal</string>
+    <string name="ytdlp_terminal_hint">Enter yt-dlp arguments, for example: --version or -F https://example.com/video</string>
+    <string name="ytdlp_terminal_run">Run command</string>
+    <string name="ytdlp_terminal_stop">Stop</string>
+    <string name="ytdlp_terminal_running">Running yt-dlp…</string>
+    <string name="ytdlp_terminal_ready">Enter a yt-dlp command</string>
+    <string name="ytdlp_terminal_completed">Command completed (exit code %1$d)</string>
+    <string name="ytdlp_terminal_failed">Command failed: %1$s</string>
+    <string name="ytdlp_terminal_invalid_quotes">Check the command quotes and try again.</string>
+    <string name="ytdlp_terminal_stopped">Command stopped</string>
     <plurals name="downloads_in_queue">
         <item quantity="one">%d download in queue</item>
         <item quantity="other">%d downloads in queue</item>
