@@ -8,6 +8,7 @@ package code.name.monkey.retromusic.downloads
 
 import android.content.ContentValues
 import android.content.Context
+import android.annotation.TargetApi
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -48,6 +49,7 @@ object DownloadOutputPublisher {
         return files.size
     }
 
+    @TargetApi(Build.VERSION_CODES.Q)
     private fun publishWithMediaStore(context: Context, file: File) {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
