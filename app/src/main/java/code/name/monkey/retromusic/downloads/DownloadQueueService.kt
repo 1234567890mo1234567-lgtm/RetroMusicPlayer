@@ -124,10 +124,9 @@ class DownloadQueueService : Service() {
     private fun executeDownload(item: DownloadItem): Int {
         val outputDirectory = DownloadOutputPublisher.workingDirectory(this, item.id)
         YoutubeDL.getInstance().init(applicationContext)
-        if (item.isAudio) {
-            FFmpeg.getInstance().init(applicationContext)
-        }
-        val request = createRequest(item, outputDirectory)
+        
+         FFmpeg.getInstance().init(applicationContext)
+         val request = createRequest(item, outputDirectory)
         YoutubeDL.getInstance().execute(request, PROCESS_PREFIX + item.id) { progress, eta, line ->
             val percent = progress.toInt().coerceIn(0, 100)
             DownloadQueueStore.update(item.id) {
