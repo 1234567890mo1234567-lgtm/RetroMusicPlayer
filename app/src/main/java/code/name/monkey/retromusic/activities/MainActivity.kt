@@ -119,6 +119,18 @@ class MainActivity : AbsCastActivity() {
         }
     }
 
+    private fun handleSharedLink(intent: Intent) {
+        if (intent.action != Intent.ACTION_SEND) return
+        val sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim()
+        if (!sharedText.isNullOrBlank()) {
+            startActivity(
+                Intent(this, DownloadActivity::class.java)
+                    .putExtra(DownloadActivity.EXTRA_SHARED_URL, sharedText)
+            )
+        }
+        setIntent(Intent())
+    }
+
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         if (intent != null) {
@@ -133,17 +145,6 @@ class MainActivity : AbsCastActivity() {
             intent?.removeExtra(EXPAND_PANEL)
         }
 
-        private fun handleSharedLink(intent: Intent) {
-            if (intent.action != Intent.ACTION_SEND) return
-            val sharedText = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim()
-            if (!sharedText.isNullOrBlank()) {
-                startActivity(
-                    Intent(this, DownloadActivity::class.java)
-                        .putExtra(DownloadActivity.EXTRA_SHARED_URL, sharedText)
-                )
-            }
-            setIntent(Intent())
-        }
     }
 
     override fun onServiceConnected() {
