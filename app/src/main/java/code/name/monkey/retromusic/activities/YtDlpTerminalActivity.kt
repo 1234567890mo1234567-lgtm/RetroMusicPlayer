@@ -7,13 +7,14 @@
 package code.name.monkey.retromusic.activities
 
 import android.os.Bundle
-import android.os.Environment
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityYtdlpTerminalBinding
+import code.name.monkey.retromusic.downloads.DownloadOutputPublisher
+import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import java.io.File
@@ -82,18 +83,10 @@ class YtDlpTerminalActivity : AppCompatActivity() {
         commandJob = lifecycleScope.launch {
             try {
                 val response = withContext(Dispatchers.IO) {
-                    val outputDirectory = File(
-                        Environment.getExternalStoragePublicDirectory(
-                            Environment.DIRECTORY_DOWNLOADS
-                        ),
-                        DOWNLOAD_DIRECTORY
-                    )
-                    if (!outputDirectory.exists() && !outputDirectory.mkdirs()) {
-                        throw IllegalStateException(
-                            getString(R.string.download_location_unavailable)
-                        )
-                    }
+                    val outputDirectory =
+                        DownloadOutputPublisher.workingDirectory(this@YtDlpTerminalActivity, commandProcessId)
                     YoutubeDL.getInstance().init(applicationContext)
+                    FFmpeg.getInstance().init(applicationContext)
                     val request = YoutubeDLRequest(emptyList())
                         .addOption(
                             "-o",
@@ -116,8 +109,18 @@ class YtDlpTerminalActivity : AppCompatActivity() {
                         }
                     }
                 }
+                val workingDirectory = DownloadOutputPublisher.workingDirectory(
+                    this@YtDlpTerminalActivity,
+                    commandProcessId
+                )
+                val publishedCount = withContext(Dispatchers.IO) {
+                    DownloadOutputPublisher.publish(this@YtDlpTerminalActivity, workingDirectory)
+                }
                 if (response.out.isNotBlank()) appendOutput(response.out)
                 if (response.err.isNotBlank()) appendOutput(response.err)
+                if (publishedCount > 0) {
+                    appendOutput(getString(R.string.download_files_published, publishedCount))
+                }
                 binding.status.text = getString(
                     R.string.ytdlp_terminal_completed,
                     response.exitCode
@@ -206,7 +209,6 @@ class YtDlpTerminalActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val DOWNLOAD_DIRECTORY = "Retro Plus"
         private const val MAX_OUTPUT_LENGTH = 100_000
     }
 }

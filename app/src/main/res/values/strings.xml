@@ -612,6 +612,9 @@
     <string name="download_status_completed">Completed</string>
     <string name="download_status_failed_label">Failed · %1$s</string>
     <string name="download_status_cancelled_label">Cancelled</string>
+    <string name="download_publish_failed">Could not publish %1$s to Downloads</string>
+    <string name="download_files_published">Saved %1$d file(s) to Downloads/Retro Plus</string>
+    <string name="download_command_completed">Command completed</string>
     <string-array name="download_video_qualities">
         <item>@string/download_quality_best</item>
         <item>@string/download_quality_1080</item>

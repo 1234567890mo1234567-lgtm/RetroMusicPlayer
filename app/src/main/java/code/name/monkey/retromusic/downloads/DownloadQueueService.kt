@@ -13,7 +13,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.os.Build
-import android.os.Environment
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import code.name.monkey.retromusic.R
@@ -89,12 +88,17 @@ class DownloadQueueService : Service() {
                     it.copy(status = DownloadStatus.DOWNLOADING, statusText = "")
                 }
                 try {
-                    withContext(Dispatchers.IO) { executeDownload(item) }
+                    val publishedCount = withContext(Dispatchers.IO) { executeDownload(item) }
+                    val completionStatus = if (publishedCount > 0) {
+                        getString(R.string.download_files_published, publishedCount)
+                    } else {
+                        getString(R.string.download_command_completed)
+                    }
                     DownloadQueueStore.update(item.id) {
                         it.copy(
                             status = DownloadStatus.COMPLETED,
                             progress = 100,
-                            statusText = ""
+                            statusText = completionStatus
                         )
                     }
                 } catch (error: Exception) {
@@ -117,14 +121,8 @@ class DownloadQueueService : Service() {
         }
     }
 
-    private fun executeDownload(item: DownloadItem) {
-        val outputDirectory = File(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
-            DOWNLOAD_DIRECTORY
-        )
-        if (!outputDirectory.exists() && !outputDirectory.mkdirs()) {
-            throw IllegalStateException(getString(R.string.download_location_unavailable))
-        }
+    private fun executeDownload(item: DownloadItem): Int {
+        val outputDirectory = DownloadOutputPublisher.workingDirectory(this, item.id)
         YoutubeDL.getInstance().init(applicationContext)
         if (item.isAudio) {
             FFmpeg.getInstance().init(applicationContext)
@@ -137,6 +135,7 @@ class DownloadQueueService : Service() {
             }
             serviceScope.launch(Dispatchers.Main) { updateNotification() }
         }
+        return DownloadOutputPublisher.publish(this, outputDirectory)
     }
 
     private fun createRequest(item: DownloadItem, outputDirectory: File): YoutubeDLRequest {
@@ -274,7 +273,6 @@ class DownloadQueueService : Service() {
         const val EXTRA_AUDIO = "extra_audio"
         const val EXTRA_QUALITY = "extra_quality"
         const val EXTRA_ID = "extra_download_id"
-        private const val DOWNLOAD_DIRECTORY = "Retro Plus"
         private const val PROCESS_PREFIX = "retro-plus-download-"
         private const val CHANNEL_ID = "retro_plus_downloads"
         private const val NOTIFICATION_ID = 8042
