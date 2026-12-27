@@ -78,6 +78,9 @@ class DownloadActivity : AppCompatActivity() {
         binding.downloadsButton.setOnClickListener {
             startActivity(android.content.Intent(this, DownloadQueueActivity::class.java))
         }
+        binding.searchButton.setOnClickListener {
+            startActivity(android.content.Intent(this, DownloadSearchActivity::class.java))
+        }
         binding.downloadStatus.setText(R.string.download_status_ready)
     }
 

@@ -586,6 +586,15 @@
     <string name="download_status_downloading">Downloading · %1$d%%</string>
     <string name="download_notification_channel">Downloads</string>
     <string name="download_notification_title">Retro Plus downloads</string>
+    <string name="search_downloads">Search online</string>
+    <string name="download_search_hint">Search YouTube videos</string>
+    <string name="download_search_empty">Search for videos to download</string>
+    <string name="download_search_no_results">No videos found</string>
+    <string name="download_search_failed">Search failed: %1$s</string>
+    <string name="download_search_button">Search</string>
+    <string name="download_searching">Searching…</string>
+    <string name="download_search_source">YouTube</string>
+    <string name="download_search_duration">%1$d:%2$02d</string>
     <plurals name="downloads_in_queue">
         <item quantity="one">%d download in queue</item>
         <item quantity="other">%d downloads in queue</item>

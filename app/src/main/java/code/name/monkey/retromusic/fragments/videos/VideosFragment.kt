@@ -33,6 +33,7 @@ import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import code.name.monkey.retromusic.activities.DownloadActivity
 import code.name.monkey.retromusic.activities.DownloadQueueActivity
+import code.name.monkey.retromusic.activities.DownloadSearchActivity
 import code.name.monkey.retromusic.activities.VideoPlayerActivity
 import code.name.monkey.appthemehelper.common.ATHToolbarActivity
 import code.name.monkey.appthemehelper.util.ToolbarContentTintHelper
@@ -233,6 +234,10 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
             }
             R.id.action_downloads -> {
                 startActivity(Intent(requireContext(), DownloadQueueActivity::class.java))
+                true
+            }
+            R.id.action_search_downloads -> {
+                startActivity(Intent(requireContext(), DownloadSearchActivity::class.java))
                 true
             }
             R.id.action_video_sort_date -> {

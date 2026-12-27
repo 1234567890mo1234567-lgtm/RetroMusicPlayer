@@ -152,6 +152,10 @@
             android:name=".activities.DownloadQueueActivity"
             android:exported="false"
             android:label="@string/downloads" />
+        <activity
+            android:name=".activities.DownloadSearchActivity"
+            android:exported="false"
+            android:label="@string/search_downloads" />
         <service
             android:name=".downloads.DownloadQueueService"
             android:exported="false"

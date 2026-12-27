@@ -19,6 +19,11 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@+id/action_search_downloads"
+        android:title="@string/search_downloads"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/action_video_sort"
         android:icon="@drawable/ic_sort"
         android:title="@string/action_sort_order"
