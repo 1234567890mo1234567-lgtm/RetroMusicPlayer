@@ -17,6 +17,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import android.util.Rational
 import android.view.View
 import android.view.WindowInsets
@@ -46,6 +47,7 @@ class VideoPlayerActivity : AppCompatActivity() {
     private var isInPictureInPictureMode = false
     private var resumeVideoOnReturn = false
     private var pausedMusicOnEntry = false
+    private var videoUri: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,12 +55,16 @@ class VideoPlayerActivity : AppCompatActivity() {
         setContentView(binding.root)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        val title = intent.getStringExtra(EXTRA_VIDEO_TITLE).orEmpty()
-        val uri = getParcelableExtra(EXTRA_VIDEO_URI)
+        val uri = getParcelableExtra(EXTRA_VIDEO_URI) ?: intent.data
+        videoUri = uri
+        val title = intent.getStringExtra(EXTRA_VIDEO_TITLE)
+            ?.takeIf { it.isNotBlank() }
+            ?: uri?.let(::getVideoTitle)
+            ?: getString(R.string.videos)
         val width = intent.getIntExtra(EXTRA_VIDEO_WIDTH, 0)
         val height = intent.getIntExtra(EXTRA_VIDEO_HEIGHT, 0)
 
-        binding.videoTitle.text = title.ifBlank { getString(R.string.videos) }
+        binding.videoTitle.text = title
         binding.backButton.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.fullscreenButton.setOnClickListener { toggleFullscreen() }
         binding.pipButton.setOnClickListener { enterPictureInPicture() }
@@ -218,7 +224,7 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     private fun saveResumePosition() {
         val exoPlayer = player ?: return
-        val uri = getParcelableExtra(EXTRA_VIDEO_URI) ?: return
+        val uri = videoUri ?: return
         val position = exoPlayer.currentPosition
         val duration = exoPlayer.duration
         val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -230,6 +236,28 @@ class VideoPlayerActivity : AppCompatActivity() {
     }
 
     private fun resumeKey(uri: Uri): String = "video_position:${uri}"
+
+    private fun getVideoTitle(uri: Uri): String {
+        val displayName = if (uri.scheme == "content") {
+            contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                val nameColumn = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (nameColumn >= 0 && cursor.moveToFirst()) cursor.getString(nameColumn) else null
+            }
+        } else {
+            uri.lastPathSegment
+        }
+        return displayName
+            ?.substringAfterLast('/')
+            ?.substringBeforeLast('.', missingDelimiterValue = displayName)
+            ?.takeIf { it.isNotBlank() }
+            ?: getString(R.string.videos)
+    }
 
     private fun createPipAspectRatio(width: Int, height: Int): Rational {
         val ratio = Rational(width.coerceAtLeast(1), height.coerceAtLeast(1))
