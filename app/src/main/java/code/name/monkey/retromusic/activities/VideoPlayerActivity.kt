@@ -48,6 +48,8 @@ class VideoPlayerActivity : AppCompatActivity() {
     private var resumeVideoOnReturn = false
     private var pausedMusicOnEntry = false
     private var videoUri: Uri? = null
+    private var isLocked = false
+    private val sleepTask = Runnable { player?.pause() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -68,7 +70,7 @@ class VideoPlayerActivity : AppCompatActivity() {
         binding.backButton.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.fullscreenButton.setOnClickListener { toggleFullscreen() }
         binding.pipButton.setOnClickListener { enterPictureInPicture() }
-        binding.speedButton.setOnClickListener { showSpeedDialog() }
+        binding.speedButton.setOnClickListener { showOptionsMenu() }
 
         if (uri == null) {
             finish()
@@ -118,10 +120,78 @@ class VideoPlayerActivity : AppCompatActivity() {
             this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    finish()
+                    if (isLocked) setLocked(false) else finish()
                 }
             }
         )
+    }
+
+    private fun showOptionsMenu() {
+        val items = arrayOf("السرعة", "حجم الفيديو", "تدوير الشاشة", "مؤقت النوم", "قفل اللمس")
+        MaterialAlertDialogBuilder(this)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> showSpeedDialog()
+                    1 -> showResizeDialog()
+                    2 -> rotateScreen()
+                    3 -> showSleepDialog()
+                    else -> setLocked(true)
+                }
+            }
+            .show()
+    }
+
+    private fun showResizeDialog() {
+        val labels = arrayOf("الأصلي", "تكبير وقص", "ملء بالمط")
+        val modes = intArrayOf(
+            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
+        )
+        val selected = modes.indexOf(binding.playerView.resizeMode).coerceAtLeast(0)
+        MaterialAlertDialogBuilder(this)
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                binding.playerView.resizeMode = modes[which]
+                dialog.dismiss()
+            }
+            .show()
+    }
+
+    private fun rotateScreen() {
+        val landscape = resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        requestedOrientation = if (landscape) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        }
+    }
+
+    private fun showSleepDialog() {
+        val labels = arrayOf("إيقاف المؤقت", "15 دقيقة", "30 دقيقة", "60 دقيقة")
+        val minutes = longArrayOf(0L, 15L, 30L, 60L)
+        MaterialAlertDialogBuilder(this)
+            .setItems(labels) { _, which ->
+                binding.root.removeCallbacks(sleepTask)
+                if (minutes[which] > 0L) {
+                    binding.root.postDelayed(sleepTask, minutes[which] * 60_000L)
+                }
+            }
+            .show()
+    }
+
+    private fun setLocked(locked: Boolean) {
+        isLocked = locked
+        binding.overlayControls.visibility = if (locked) View.GONE else View.VISIBLE
+        binding.playerView.useController = !locked
+        if (locked) {
+            binding.playerView.hideController()
+            android.widget.Toast.makeText(
+                this,
+                "الشاشة مقفولة، اضغط رجوع للفتح",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun showSpeedDialog() {
@@ -204,8 +274,8 @@ class VideoPlayerActivity : AppCompatActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         this.isInPictureInPictureMode = isInPictureInPictureMode
         binding.overlayControls.visibility =
-            if (isInPictureInPictureMode) View.GONE else View.VISIBLE
-        binding.playerView.useController = !isInPictureInPictureMode
+            if (isInPictureInPictureMode || isLocked) View.GONE else View.VISIBLE
+        binding.playerView.useController = !isInPictureInPictureMode && !isLocked
     }
 
     override fun onUserLeaveHint() {
@@ -307,6 +377,7 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         saveResumePosition()
+        binding.root.removeCallbacks(sleepTask)
         binding.playerView.player = null
         player?.release()
         player = null
