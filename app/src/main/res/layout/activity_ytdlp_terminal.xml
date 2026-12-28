@@ -74,7 +74,7 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:background="?attr/colorSurfaceVariant"
+        android:background="#101014"
         android:fillViewport="true">
 
         <com.google.android.material.textview.MaterialTextView
@@ -84,6 +84,7 @@
             android:fontFamily="monospace"
             android:padding="12dp"
             android:textIsSelectable="true"
+            android:textColor="#E6E6E6"
             android:textSize="12sp" />
     </ScrollView>
 </LinearLayout>
