@@ -147,6 +147,7 @@ object PreferenceUtil {
         CategoryInfo(CategoryInfo.Category.Artists, false),
         CategoryInfo(CategoryInfo.Category.Genres, false),
         CategoryInfo(CategoryInfo.Category.Folder, false),
+        CategoryInfo(CategoryInfo.Category.Terminal, false),
         CategoryInfo(CategoryInfo.Category.Search, false)
     )
 
