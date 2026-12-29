@@ -117,6 +117,9 @@
         android:id="@+id/action_terminal"
         android:name="code.name.monkey.retromusic.fragments.terminal.TerminalFragment" />
     <fragment
+        android:id="@+id/action_web"
+        android:name="code.name.monkey.retromusic.fragments.browser.BrowserFragment" />
+    <fragment
         android:id="@+id/action_home"
         android:name="code.name.monkey.retromusic.fragments.home.HomeFragment"
         android:label=""

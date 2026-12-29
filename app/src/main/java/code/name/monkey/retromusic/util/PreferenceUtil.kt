@@ -148,6 +148,7 @@ object PreferenceUtil {
         CategoryInfo(CategoryInfo.Category.Genres, false),
         CategoryInfo(CategoryInfo.Category.Folder, false),
         CategoryInfo(CategoryInfo.Category.Terminal, false),
+        CategoryInfo(CategoryInfo.Category.Web, false),
         CategoryInfo(CategoryInfo.Category.Search, false)
     )
 
