@@ -14,6 +14,8 @@
  */
 package code.name.monkey.retromusic.fragments.home
 
+import code.name.monkey.retromusic.extensions.loadGlassBackground
+import android.widget.ImageView
 import android.os.Bundle
 import android.view.*
 import android.view.MenuItem.SHOW_AS_ACTION_IF_ROOM
@@ -92,11 +94,24 @@ class HomeFragment :
         loadProfile()
         setupTitle()
         colorButtons()
+        updateGlassBackground()
         postponeEnterTransition()
         view.doOnPreDraw { startPostponedEnterTransition() }
         view.doOnLayout {
             adjustPlaylistButtons()
         }
+    }
+
+    private fun updateGlassBackground() {
+        view?.findViewById<ImageView>(R.id.glassBackground)?.let(::loadGlassBackground)
+    }
+
+    override fun onServiceConnected() {
+        updateGlassBackground()
+    }
+
+    override fun onPlayingMetaChanged() {
+        updateGlassBackground()
     }
 
     private fun adjustPlaylistButtons() {

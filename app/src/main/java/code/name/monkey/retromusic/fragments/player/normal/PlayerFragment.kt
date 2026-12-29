@@ -20,6 +20,7 @@ import android.content.SharedPreferences
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.View
+import android.widget.ImageView
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.isVisible
 import androidx.preference.PreferenceManager
@@ -171,10 +172,16 @@ class PlayerFragment : AbsPlayerFragment(R.layout.fragment_player),
 
     override fun onServiceConnected() {
         updateIsFavorite()
+        updateGlassBackground()
     }
 
     override fun onPlayingMetaChanged() {
         updateIsFavorite()
+        updateGlassBackground()
+    }
+
+    private fun updateGlassBackground() {
+        view?.findViewById<ImageView>(R.id.glassBackground)?.let(::loadGlassBackground)
     }
 
     override fun playerToolbar(): Toolbar {
