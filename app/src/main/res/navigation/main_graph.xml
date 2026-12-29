@@ -115,7 +115,8 @@
         tools:layout="@layout/fragment_videos" />
     <fragment
         android:id="@+id/action_terminal"
-        android:name="code.name.monkey.retromusic.fragments.terminal.TerminalFragment" />fragment
+        android:name="code.name.monkey.retromusic.fragments.terminal.TerminalFragment" />
+    <fragment
         android:id="@+id/action_home"
         android:name="code.name.monkey.retromusic.fragments.home.HomeFragment"
         android:label=""
