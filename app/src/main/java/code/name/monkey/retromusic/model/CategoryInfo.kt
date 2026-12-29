@@ -38,6 +38,7 @@ data class CategoryInfo(
         Genres(R.id.action_genre, R.string.genres, R.drawable.asld_guitar),
         Folder(R.id.action_folder, R.string.folders, R.drawable.asld_folder),
         Videos(R.id.action_video, R.string.videos, R.drawable.ic_video_library),
+        Terminal(R.id.action_terminal, R.string.ytdlp_terminal, R.drawable.ic_download),
         Search(R.id.action_search, R.string.action_search, R.drawable.ic_search);
     }
 }
