@@ -1,0 +1,27 @@
+name: Build PART 12
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply patch
+        run: if [ -f part12-final.patch ]; then git apply part12-final.patch && rm part12-final.patch; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew app:assembleNormalDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: app/build/outputs/apk/normal/debug/*.apk
+      - name: Save changes
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git add -A
+          git diff --cached --quiet || (git commit -m "Apply PART 12" && git push)
