@@ -595,12 +595,12 @@
     <string name="download_searching">Searching…</string>
     <string name="download_search_source">YouTube</string>
     <string name="download_search_duration">%1$d:%2$02d</string>
-    <string name="ytdlp_terminal">yt-dlp terminal</string>
-    <string name="ytdlp_terminal_hint">Enter yt-dlp arguments, for example: --version or -F https://example.com/video</string>
+    <string name="ytdlp_terminal">Terminal</string>
+    <string name="ytdlp_terminal_hint">Type a command, e.g. ls -l</string>
     <string name="ytdlp_terminal_run">Run command</string>
     <string name="ytdlp_terminal_stop">Stop</string>
     <string name="ytdlp_terminal_running">Running yt-dlp…</string>
-    <string name="ytdlp_terminal_ready">Enter a yt-dlp command</string>
+    <string name="ytdlp_terminal_ready">Ready. Android shell; start with yt-dlp to download</string>
     <string name="ytdlp_terminal_completed">Command completed (exit code %1$d)</string>
     <string name="ytdlp_terminal_failed">Command failed: %1$s</string>
     <string name="ytdlp_terminal_invalid_quotes">Check the command quotes and try again.</string>
@@ -650,4 +650,7 @@
     <string name="run_summary">Run summary</string>
     <string name="run_share">Share</string>
     <string name="run_summary_text">Time: %1$s\nSteps: %2$d\nDistance (estimate): %3$s km\nPace: %4$s /km</string>
+    <string name="terminal_no_history">No commands yet</string>
+    <string name="web_search_title">Search the web</string>
+    <string name="web_search_hint">Words or address</string>
 </resources>

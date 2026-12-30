@@ -61,6 +61,10 @@ object TerminalOutput {
     /** Picking an entry only fills the input; the user still presses Run. */
     fun showHistory(context: Context, onPick: (String) -> Unit) {
         val items = history(context)
+        if (items.isEmpty()) {
+            android.widget.Toast.makeText(context, R.string.terminal_no_history, android.widget.Toast.LENGTH_SHORT).show()
+            return
+        }
         MaterialAlertDialogBuilder(context)
             .setTitle(R.string.terminal_history)
             .setItems(items.toTypedArray()) { _, index -> onPick(items[index]) }

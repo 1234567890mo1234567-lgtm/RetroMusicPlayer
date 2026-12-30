@@ -539,4 +539,7 @@
     <string name="run_summary">ملخص الجري</string>
     <string name="run_share">مشاركة</string>
     <string name="run_summary_text">الوقت: %1$s\nالخطوات: %2$d\nالمسافة (تقريبية): %3$s كم\nالإيقاع: %4$s /كم</string>
+    <string name="terminal_no_history">لسه مفيش أوامر</string>
+    <string name="web_search_title">ابحث في الويب</string>
+    <string name="web_search_hint">كلمات أو عنوان موقع</string>
 </resources>

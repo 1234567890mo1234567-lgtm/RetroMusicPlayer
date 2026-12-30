@@ -106,7 +106,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
         ).forEach { (tile, url) ->
             // Each tile shows the icon that the site itself publishes
             Glide.with(this)
-                .load("https://www.google.com/s2/favicons?sz=128&domain=${Uri.parse(url).host}")
+                .load("https://www.google.com/s2/favicons?sz=256&domain=${Uri.parse(url).host}")
                 .placeholder(R.drawable.ic_web_globe)
                 .into(tile.getChildAt(0) as ImageView)
             tile.setOnClickListener { openSite(url) }
@@ -118,8 +118,44 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
             openSiteUrlHidden = openSiteUrl
             openSiteUrl = null
         }
+        binding.searchButton.setOnClickListener { askSearch() }
         binding.btnRefresh.setOnClickListener { binding.webView.reload() }
         binding.btnDownload.setOnClickListener { binding.webView.url?.let(::downloadVideo) }
+    }
+
+    private fun askSearch() {
+        val input = android.widget.EditText(requireContext()).apply {
+            hint = getString(R.string.web_search_hint)
+            setSingleLine()
+        }
+        val engines = arrayOf("Google", "DuckDuckGo", "Bing")
+        val bases = listOf(
+            "https://www.google.com/search?q=",
+            "https://duckduckgo.com/?q=",
+            "https://www.bing.com/search?q="
+        )
+        var chosen = 0
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle(engines[chosen])
+            .setView(input)
+        fun go(engine: Int) {
+            val text = input.text.toString().trim()
+            if (text.isEmpty()) return
+            chosen = engine
+            val isAddress = !text.contains(' ') && text.contains('.')
+            openSite(
+                when {
+                    text.startsWith("http") -> text
+                    isAddress -> "https://$text"
+                    else -> bases[chosen] + Uri.encode(text)
+                }
+            )
+        }
+        dialog.setPositiveButton(engines[0]) { _, _ -> go(0) }
+            .setNeutralButton(engines[1]) { _, _ -> go(1) }
+            .setNegativeButton(engines[2]) { _, _ -> go(2) }
+            .setTitle(R.string.web_search_title)
+            .show()
     }
 
     private fun openSite(url: String) {

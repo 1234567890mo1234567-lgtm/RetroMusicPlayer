@@ -10,11 +10,11 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.text.TextUtils
+import android.view.animation.OvershootInterpolator
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
@@ -22,18 +22,12 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.edit
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.dynamicanimation.animation.DynamicAnimation
-import androidx.dynamicanimation.animation.SpringAnimation
-import androidx.dynamicanimation.animation.SpringForce
 import code.name.monkey.retromusic.R
 import kotlin.math.abs
-import kotlin.math.sqrt
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * A frosted drawer that floats over the content and never resizes it.
@@ -64,10 +58,8 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
     private var position = 0.5f
 
     private val scrim = View(context)
-    private val list = LinearLayout(context)
-    private val panel = ScrollView(context)
+    private val arc = FrameLayout(context)
     private val handle = FrameLayout(context)
-    private val spring: SpringAnimation
 
     private val rest = Runnable { handle.animate().alpha(IDLE_ALPHA).setDuration(400L).start() }
 
@@ -75,19 +67,12 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
         onRightEdge = prefs.getBoolean(KEY_RIGHT, false)
         position = prefs.getFloat(KEY_POSITION, 0.5f)
 
-        scrim.setBackgroundColor(Color.parseColor("#80050810"))
         scrim.visibility = GONE
         scrim.setOnClickListener { close() }
         scrim.contentDescription = context.getString(R.string.nav_close)
         addView(scrim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-
-        list.orientation = LinearLayout.VERTICAL
-        list.setPadding(dp(12), dp(12), dp(12), dp(12))
-        panel.addView(list)
-        panel.visibility = GONE
-        panel.isClickable = true
-        panel.clipToPadding = false
-        addView(panel, LayoutParams(dp(PANEL_WIDTH), LayoutParams.MATCH_PARENT))
+        arc.clipChildren = false
+        addView(arc, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
 
         val bar = View(context)
         bar.background = GradientDrawable().apply {
@@ -103,44 +88,16 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
         setHandleTouch()
         addView(handle, LayoutParams(dp(HANDLE_TOUCH_WIDTH), dp(HANDLE_HEIGHT)))
 
-        spring = SpringAnimation(panel, DynamicAnimation.TRANSLATION_X).apply {
-            spring = SpringForce().apply {
-                stiffness = STIFFNESS
-                dampingRatio = DAMPING / (2f * sqrt(STIFFNESS))
-            }
-            addEndListener { _, _, _, _ ->
-                if (!isOpen) panel.visibility = GONE
-            }
-        }
         applySide()
-
-        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            panel.setPadding(0, bars.top, 0, bars.bottom)
-            insets
-        }
     }
 
     private fun dp(value: Int) = (value * density).toInt()
 
     private fun applySide() {
         val gravity = if (onRightEdge) Gravity.RIGHT else Gravity.LEFT
-        (panel.layoutParams as LayoutParams).gravity = gravity
-        val radius = dp(20).toFloat()
-        panel.background = GradientDrawable().apply {
-            setColor(Color.parseColor("#E60E1524"))
-            setStroke(dp(1), Color.parseColor("#1FFFFFFF"))
-            cornerRadii = if (onRightEdge) {
-                floatArrayOf(radius, radius, 0f, 0f, 0f, 0f, radius, radius)
-            } else {
-                floatArrayOf(0f, 0f, radius, radius, radius, radius, 0f, 0f)
-            }
-        }
         val bar = handle.getChildAt(0)
-        (bar.layoutParams as LayoutParams).gravity =
-            Gravity.CENTER_VERTICAL or gravity
+        (bar.layoutParams as LayoutParams).gravity = Gravity.CENTER_VERTICAL or gravity
         bar.requestLayout()
-        panel.requestLayout()
         placeHandle()
     }
 
@@ -232,79 +189,94 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
         }
     }
 
+    private var entries: List<Entry> = emptyList()
+    private var selected: Int? = null
+
     fun setEntries(entries: List<Entry>, selected: Int?) {
-        list.removeAllViews()
-        for (entry in entries) {
-            val row = TextView(context)
-            val active = entry.id == selected
-            val color = Color.parseColor(if (active) "#FF3DDCFF" else "#FFE8EEF8")
-            row.text = entry.title
-            row.textSize = 15f
-            row.setTextColor(color)
-            row.gravity = Gravity.CENTER_VERTICAL
-            row.minHeight = dp(52)
-            row.compoundDrawablePadding = dp(16)
-            row.setPaddingRelative(dp(14), 0, dp(14), 0)
-            row.background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(Color.parseColor(if (active) "#263DDCFF" else "#00000000"))
+        this.entries = entries
+        this.selected = selected
+    }
+
+    /** Round buttons on a half circle around the handle. */
+    fun open() {
+        if (isOpen || entries.isEmpty()) return
+        isOpen = true
+        removeCallbacks(rest)
+        arc.removeAllViews()
+        val radius = dp(if (entries.size > 7) 164 else 136).toFloat()
+        val cell = dp(64)
+        val centerY = (handle.y + handle.height / 2f)
+            .coerceIn(radius + cell, (height - radius - cell).coerceAtLeast(radius + cell))
+        val originX = if (onRightEdge) width - cell / 2f else cell / 2f
+        val originY = handle.y + handle.height / 2f
+        entries.forEachIndexed { index, entry ->
+            val step = if (entries.size == 1) 0.5 else index / (entries.size - 1.0)
+            val angle = Math.toRadians(-90 + 180 * step)
+            val reach = (cos(angle) * radius).toFloat()
+            val x = if (onRightEdge) width - cell - reach else reach
+            val y = centerY + (sin(angle) * radius).toFloat() - cell / 2f
+            val item = button(entry)
+            arc.addView(item, LayoutParams(cell, cell))
+            item.x = originX - cell / 2f
+            item.y = originY - cell / 2f
+            item.alpha = 0f
+            item.scaleX = 0.4f
+            item.scaleY = 0.4f
+            item.animate().x(x).y(y).alpha(1f).scaleX(1f).scaleY(1f)
+                .setStartDelay(index * 18L).setDuration(260L)
+                .setInterpolator(OvershootInterpolator(1.1f)).start()
+        }
+        arc.visibility = VISIBLE
+        scrim.visibility = VISIBLE
+        handle.visibility = INVISIBLE
+        onOpenChanged(true)
+    }
+
+    private fun button(entry: Entry): View {
+        val active = entry.id == selected
+        val color = Color.parseColor(if (active) "#FF3DDCFF" else "#FFE8EEF8")
+        return TextView(context).apply {
+            text = entry.title
+            textSize = 9f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            gravity = Gravity.CENTER
+            setTextColor(color)
+            setPadding(dp(4), dp(10), dp(4), dp(6))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor(if (active) "#F0123A52" else "#E6141B2D"))
+                setStroke(dp(1), Color.parseColor("#55FFFFFF"))
             }
             entry.icon?.constantState?.newDrawable()?.mutate()?.let { icon ->
                 icon.setTint(color)
                 icon.setBounds(0, 0, dp(22), dp(22))
-                row.setCompoundDrawablesRelative(icon, null, null, null)
+                setCompoundDrawables(null, icon, null, null)
             }
-            row.isFocusable = true
-            row.setOnClickListener {
+            isFocusable = true
+            setOnClickListener {
                 close()
                 onSelect(entry.id)
             }
-            list.addView(
-                row,
-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52))
-            )
         }
-    }
-
-    fun open() {
-        if (isOpen) return
-        isOpen = true
-        removeCallbacks(rest)
-        scrim.visibility = VISIBLE
-        scrim.alpha = 0f
-        scrim.animate().alpha(1f).setDuration(SCRIM_DURATION).setListener(null).start()
-        handle.visibility = INVISIBLE
-        val hidden = if (onRightEdge) dp(PANEL_WIDTH).toFloat() else -dp(PANEL_WIDTH).toFloat()
-        if (panel.visibility != VISIBLE) panel.translationX = hidden
-        panel.visibility = VISIBLE
-        spring.animateToFinalPosition(0f)
-        blur(true)
-        onOpenChanged(true)
     }
 
     fun close() {
         if (!isOpen) return
         isOpen = false
-        scrim.animate().alpha(0f).setDuration(SCRIM_DURATION)
-            .withEndAction { if (!isOpen) scrim.visibility = GONE }
-            .start()
+        scrim.visibility = GONE
+        val originY = handle.y + handle.height / 2f
+        for (index in 0 until arc.childCount) {
+            val item = arc.getChildAt(index)
+            item.animate().setStartDelay(0L).setDuration(160L)
+                .x(if (onRightEdge) (width - item.width).toFloat() else 0f)
+                .y(originY - item.height / 2f).alpha(0f).scaleX(0.4f).scaleY(0.4f)
+                .withEndAction { if (!isOpen) arc.visibility = GONE }
+                .start()
+        }
         handle.visibility = VISIBLE
-        val hidden = if (onRightEdge) dp(PANEL_WIDTH).toFloat() else -dp(PANEL_WIDTH).toFloat()
-        spring.animateToFinalPosition(hidden)
-        blur(false)
         rest()
         onOpenChanged(false)
-    }
-
-    private fun blur(on: Boolean) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        val radius = dp(BLUR_RADIUS).toFloat()
-        val effect = if (on) {
-            RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
-        } else {
-            null
-        }
-        backdrop().forEach { it.setRenderEffect(effect) }
     }
 
     /** Shows the handle clearly, then lets it fade again. */

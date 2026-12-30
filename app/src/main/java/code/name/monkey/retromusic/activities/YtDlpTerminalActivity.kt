@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityYtdlpTerminalBinding
 import code.name.monkey.retromusic.downloads.DownloadOutputPublisher
+import code.name.monkey.retromusic.downloads.Shell
 import code.name.monkey.retromusic.downloads.TerminalOutput
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
@@ -60,6 +61,19 @@ class YtDlpTerminalActivity : AppCompatActivity() {
 
     private fun runCommand() {
         if (commandJob?.isActive == true) return
+
+        val typed = binding.commandInput.text?.toString().orEmpty().trim()
+        if (Shell.handles(typed)) {
+            TerminalOutput.remember(this, typed)
+            appendOutput("$ $typed")
+            binding.commandInput.setText("")
+            binding.stopButton.isVisible = true
+            Shell.run(this, typed, { appendOutput(it) }) { result ->
+                binding.stopButton.isVisible = false
+                binding.status.text = result
+            }
+            return
+        }
 
         val args = try {
             tokenize(binding.commandInput.text?.toString().orEmpty())
@@ -155,6 +169,7 @@ class YtDlpTerminalActivity : AppCompatActivity() {
     }
 
     private fun stopCommand() {
+        Shell.stop()
         processId?.let(YoutubeDL.getInstance()::destroyProcessById)
         commandJob?.cancel()
     }

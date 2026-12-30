@@ -35,7 +35,6 @@ import android.view.ViewConfiguration
 import android.view.MotionEvent
 import android.view.MenuItem
 import android.graphics.Rect
-import android.view.animation.DecelerateInterpolator
 import android.view.View
 import android.content.Intent
 import android.net.Uri
@@ -395,13 +394,18 @@ class MainActivity : AbsCastActivity() {
         var direction = if (index > previous) 1 else -1
         if (container.layoutDirection == View.LAYOUT_DIRECTION_RTL) direction = -direction
         container.animate().cancel()
-        container.translationX = direction * container.width * 0.25f
-        container.alpha = 0.2f
+        container.translationX = direction * container.width * 0.10f
+        container.alpha = 0f
+        container.scaleX = 0.97f
+        container.scaleY = 0.97f
         container.animate()
             .translationX(0f)
             .alpha(1f)
-            .setDuration(300L)
-            .setInterpolator(DecelerateInterpolator())
+            .scaleX(1f)
+            .scaleY(1f)
+            .setDuration(420L)
+            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
+            .withLayer()
             .start()
     }
 

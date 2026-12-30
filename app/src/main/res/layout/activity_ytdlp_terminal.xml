@@ -42,6 +42,11 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:padding="0dp"
+            android:maxLines="1"
+            android:textSize="13sp"
+            android:letterSpacing="0"
+            android:textColor="#B9C6FF"
             android:text="@string/terminal_history" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/copyButton"
@@ -49,6 +54,11 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:padding="0dp"
+            android:maxLines="1"
+            android:textSize="13sp"
+            android:letterSpacing="0"
+            android:textColor="#B9C6FF"
             android:text="@string/terminal_copy" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/clearButton"
@@ -56,6 +66,11 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:padding="0dp"
+            android:maxLines="1"
+            android:textSize="13sp"
+            android:letterSpacing="0"
+            android:textColor="#B9C6FF"
             android:text="@string/terminal_clear" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/queueButton"
@@ -63,6 +78,11 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
+            android:padding="0dp"
+            android:maxLines="1"
+            android:textSize="13sp"
+            android:letterSpacing="0"
+            android:textColor="#B9C6FF"
             android:text="@string/terminal_to_downloads" />
     </LinearLayout>
 
@@ -121,6 +141,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/runButton"
+            android:textColor="#101426"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/ytdlp_terminal_run" />
