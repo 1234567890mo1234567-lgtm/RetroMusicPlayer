@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Apply patch
-        run: if [ -f part12-final.patch ]; then git apply part12-final.patch && rm part12-final.patch; fi
+        run: for f in *.patch; do git apply "$f" && rm "$f"; done
       - uses: actions/setup-java@v4
         with:
           distribution: zulu
