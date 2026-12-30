@@ -35,6 +35,14 @@
             android:layout="@layout/list_item_view_switch_no_title"
             android:title="@string/pref_title_custom_font" />
 
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreference
+            android:key="app_icon"
+            android:layout="@layout/list_item_view"
+            android:persistent="false"
+            android:summary="@string/app_icon_summary"
+            android:title="@string/app_icon"
+            app:icon="@drawable/ic_palette_outline" />
+
     </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
 
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory

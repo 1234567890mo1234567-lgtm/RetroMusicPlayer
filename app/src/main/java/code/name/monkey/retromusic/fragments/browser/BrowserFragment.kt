@@ -38,6 +38,8 @@ import code.name.monkey.retromusic.activities.DownloadActivity
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.databinding.FragmentBrowserBinding
 import code.name.monkey.retromusic.extensions.loadGlassBackground
+import code.name.monkey.retromusic.extensions.popIn
+import code.name.monkey.retromusic.extensions.setDrifting
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.fragments.LibraryViewModel
 import com.bumptech.glide.Glide
@@ -82,8 +84,10 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
             }
         }
         loadGlassBackground(binding.glassBackground)
+        binding.glassBackground.setDrifting(true)
         setupWebView()
         setupControls()
+        popInTiles()
         setupBackNavigation()
 
         val state = webState ?: savedInstanceState?.getBundle(KEY_WEB_STATE)
@@ -110,6 +114,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
         binding.btnHome.setOnClickListener {
             binding.webView.onPause()
             showBrowser(false)
+            popInTiles()
             openSiteUrlHidden = openSiteUrl
             openSiteUrl = null
         }
@@ -125,6 +130,15 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
         openSiteUrl = url
         binding.webView.onResume()
         showBrowser(true)
+    }
+
+    private fun popInTiles() {
+        listOf(
+            binding.tileFacebook,
+            binding.tileInstagram,
+            binding.tileTiktok,
+            binding.tileYoutube
+        ).forEachIndexed { index, tile -> tile.popIn(index * 70L) }
     }
 
     private fun showBrowser(show: Boolean) {

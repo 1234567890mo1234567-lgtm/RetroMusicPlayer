@@ -27,6 +27,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import code.name.monkey.retromusic.extensions.loadGlassBackground
+import code.name.monkey.retromusic.extensions.setDrifting
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
@@ -105,6 +106,7 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
         }
 
         updateGlassBackground()
+        view.findViewById<ImageView>(R.id.glassBackground)?.setDrifting(true)
         checkForMargins()
         refreshIfPermitted()
     }

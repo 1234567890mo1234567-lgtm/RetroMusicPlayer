@@ -125,6 +125,7 @@ class MainActivity : AbsCastActivity() {
         val previous = lastTabIndex
         lastTabIndex = index
         if (previous < 0 || previous == index) return
+        navigationView.findViewById<View>(id)?.popIn()
         val container = findViewById<View>(R.id.fragment_container)
         var direction = if (index > previous) 1 else -1
         if (container.layoutDirection == View.LAYOUT_DIRECTION_RTL) direction = -direction

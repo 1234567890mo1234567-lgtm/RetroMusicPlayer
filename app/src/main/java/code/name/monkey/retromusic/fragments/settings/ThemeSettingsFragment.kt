@@ -14,6 +14,13 @@
  */
 package code.name.monkey.retromusic.fragments.settings
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import code.name.monkey.retromusic.util.AppIconManager
+import androidx.core.content.ContextCompat
+import android.widget.CheckedTextView
+import android.widget.ArrayAdapter
+import android.view.ViewGroup
+import android.view.View
 import android.annotation.SuppressLint
 import android.os.Bundle
 import androidx.core.content.edit
@@ -39,6 +46,39 @@ import com.google.android.material.color.DynamicColors
  */
 
 class ThemeSettingsFragment : AbsSettingsFragment() {
+    private fun showAppIconDialog() {
+        val context = requireContext()
+        val icons = AppIconManager.AppIcon.values()
+        val padding = (16 * resources.displayMetrics.density).toInt()
+        val iconSize = (48 * resources.displayMetrics.density).toInt()
+        val adapter = object : ArrayAdapter<AppIconManager.AppIcon>(
+            context, android.R.layout.simple_list_item_single_choice, icons
+        ) {
+            override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                val view = super.getView(position, convertView, parent) as CheckedTextView
+                val icon = icons[position]
+                view.setText(icon.title)
+                val drawable = ContextCompat.getDrawable(context, icon.icon)
+                drawable?.setBounds(0, 0, iconSize, iconSize)
+                view.setCompoundDrawablesRelative(drawable, null, null, null)
+                view.compoundDrawablePadding = padding
+                view.setPadding(padding, padding / 2, padding, padding / 2)
+                return view
+            }
+        }
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.app_icon)
+            .setSingleChoiceItems(adapter, AppIconManager.current(context).ordinal) { dialog, which ->
+                AppIconManager.select(context, icons[which])
+                if (VersionUtils.hasNougatMR()) {
+                    DynamicShortcutManager(context).updateDynamicShortcuts()
+                }
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     @SuppressLint("CheckResult")
     override fun invalidateSettings() {
         val generalTheme: Preference? = findPreference(GENERAL_THEME)
@@ -54,6 +94,11 @@ class ThemeSettingsFragment : AbsSettingsFragment() {
                 restartActivity()
                 true
             }
+        }
+
+        findPreference<Preference>("app_icon")?.setOnPreferenceClickListener {
+            showAppIconDialog()
+            true
         }
 
         val accentColorPref: ATEColorPreference? = findPreference(ACCENT_COLOR)

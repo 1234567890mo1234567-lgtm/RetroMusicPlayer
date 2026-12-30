@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_icon">أيقونة التطبيق</string>
+    <string name="app_icon_summary">اختار الأيقونة اللي على الشاشة الرئيسية</string>
+    <string name="app_icon_classic">الأصلية</string>
+    <string name="app_icon_sunset">غروب</string>
+    <string name="app_icon_ocean">محيط</string>
+    <string name="app_icon_night">ليلي</string>
+    <string name="app_icon_mint">نعناعي</string>
+</resources>

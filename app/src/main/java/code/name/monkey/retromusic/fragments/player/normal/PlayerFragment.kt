@@ -79,10 +79,13 @@ class PlayerFragment : AbsPlayerFragment(R.layout.fragment_player),
 
     override fun onShow() {
         controlsFragment.show()
+        view?.findViewById<View>(R.id.glassBackground)?.setDrifting(true)
+        view?.findViewById<View>(R.id.glassCard)?.popIn()
     }
 
     override fun onHide() {
         controlsFragment.hide()
+        view?.findViewById<View>(R.id.glassBackground)?.setDrifting(false)
     }
 
     override fun toolbarIconColor() = colorControlNormal()
