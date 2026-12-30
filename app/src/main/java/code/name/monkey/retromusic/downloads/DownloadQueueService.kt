@@ -83,6 +83,19 @@ class DownloadQueueService : Service() {
         worker = serviceScope.launch {
             while (true) {
                 val item = DownloadQueueStore.nextQueued() ?: break
+                val wifiOnly = getSharedPreferences("retro_plus_download_options", MODE_PRIVATE)
+                    .getBoolean("wifi_only", false)
+                if (wifiOnly && getSystemService(android.net.ConnectivityManager::class.java)
+                        .isActiveNetworkMetered
+                ) {
+                    DownloadQueueStore.update(item.id) {
+                        it.copy(
+                            status = DownloadStatus.PAUSED,
+                            statusText = getString(R.string.download_wifi_waiting)
+                        )
+                    }
+                    continue
+                }
                 activeId = item.id
                 DownloadQueueStore.update(item.id) {
                     it.copy(status = DownloadStatus.DOWNLOADING, statusText = "")
@@ -133,11 +146,19 @@ class DownloadQueueService : Service() {
         YoutubeDL.getInstance().execute(request, PROCESS_PREFIX + item.id) { progress, eta, line ->
             val percent = progress.toInt().coerceIn(0, 100)
             DownloadQueueStore.update(item.id) {
-                it.copy(progress = percent, statusText = line.ifBlank { formatEta(eta) })
+                val name = line.substringAfter("Destination: ", "").substringAfterLast('/')
+                    .replace(Regex("\\.f\\d+(?=\\.\\w+$)"), "")
+                it.copy(
+                    progress = percent,
+                    statusText = line.ifBlank { formatEta(eta) },
+                    title = name.ifBlank { it.title }
+                )
             }
             serviceScope.launch(Dispatchers.Main) { updateNotification() }
         }
-        return DownloadOutputPublisher.publish(this, outputDirectory)
+        return DownloadOutputPublisher.publish(this, outputDirectory) { uri ->
+            DownloadQueueStore.update(item.id) { it.copy(fileUri = uri.toString()) }
+        }
     }
 
     private fun createRequest(item: DownloadItem, outputDirectory: File): YoutubeDLRequest {
@@ -145,6 +166,8 @@ class DownloadQueueService : Service() {
             .addOption("--no-playlist")
             .addOption("--newline")
             .addOption("--continue")
+            .addOption("--retries", "10")
+            .addOption("--fragment-retries", "10")
             .addOption("-o", File(outputDirectory, "%(title).180B.%(ext)s").absolutePath)
         if (item.isAudio) {
             request.addOption("-f", "bestaudio/best")

@@ -114,6 +114,9 @@
         android:name="code.name.monkey.retromusic.fragments.videos.VideosFragment"
         tools:layout="@layout/fragment_videos" />
     <fragment
+        android:id="@+id/action_downloads"
+        android:name="code.name.monkey.retromusic.fragments.downloads.DownloadsFragment" />
+    <fragment
         android:id="@+id/action_terminal"
         android:name="code.name.monkey.retromusic.fragments.terminal.TerminalFragment" />
     <fragment

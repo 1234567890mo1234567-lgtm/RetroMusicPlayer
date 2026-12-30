@@ -627,4 +627,27 @@
         <item>@string/download_audio_quality_low</item>
     </string-array>
 
+    <string name="download_details">Download details</string>
+    <string name="download_copy_link">Copy link</string>
+    <string name="download_remove_history">Remove from history</string>
+    <string name="download_summary">Active: %1$d   Completed: %2$d   Failed: %3$d</string>
+    <string name="download_filter_all">All</string>
+    <string name="download_filter_active">Active</string>
+    <string name="download_filter_paused">Paused</string>
+    <string name="download_filter_completed">Completed</string>
+    <string name="download_filter_failed">Failed</string>
+    <string name="download_filter_telegram">Telegram</string>
+    <string name="terminal_copy">Copy</string>
+    <string name="terminal_clear">Clear</string>
+    <string name="terminal_to_downloads">Download</string>
+    <string name="download_clear_finished">Clear finished</string>
+    <string name="download_search_history">Search downloads</string>
+    <string name="terminal_history">History</string>
+    <string name="download_open_folder">Open downloads</string>
+    <string name="download_wifi_only">Wi-Fi only</string>
+    <string name="download_wifi_waiting">Paused: not on Wi-Fi</string>
+    <string name="download_open_file">Open file</string>
+    <string name="run_summary">Run summary</string>
+    <string name="run_share">Share</string>
+    <string name="run_summary_text">Time: %1$s\nSteps: %2$d\nDistance (estimate): %3$s km\nPace: %4$s /km</string>
 </resources>

@@ -15,6 +15,7 @@ import androidx.core.view.isVisible
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ItemDownloadBinding
 import code.name.monkey.retromusic.downloads.DownloadItem
+import code.name.monkey.retromusic.downloads.DownloadQueueStore
 import code.name.monkey.retromusic.downloads.DownloadStatus
 
 class DownloadQueueAdapter(
@@ -37,17 +38,35 @@ class DownloadQueueAdapter(
     ) : RecyclerView.ViewHolder(binding.root) {
         fun bind(item: DownloadItem) {
             val context = binding.root.context
-            binding.title.text = item.url
+            val host = android.net.Uri.parse(item.url).host.orEmpty().removePrefix("www.")
+            val source = if (isTelegram(item.url)) "Telegram" else host
+            binding.title.text = item.title.ifBlank { item.url }
+            binding.source.text = (if (item.isAudio) "🎵  " else "🎬  ") + source
+            val color = android.graphics.Color.parseColor(
+                when (item.status) {
+                    DownloadStatus.COMPLETED -> "#22E38A"
+                    DownloadStatus.PAUSED -> "#FF9A1F"
+                    DownloadStatus.FAILED, DownloadStatus.CANCELLED -> "#FF6B7A"
+                    else -> "#4C7DFF"
+                }
+            )
+            binding.badge.setTextColor(color)
+            binding.progress.setIndicatorColor(color)
+            binding.badge.text = "${context.getString(filterLabel(item.status))}  ${item.progress}%"
+            binding.copyButton.setOnClickListener {
+                context.getSystemService(android.content.ClipboardManager::class.java)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("url", item.url))
+            }
+            binding.root.setOnClickListener { showDetails(item) }
             binding.progress.progress = item.progress
-            binding.progress.visibility =
-                if (item.status == DownloadStatus.DOWNLOADING) android.view.View.VISIBLE
-                else android.view.View.GONE
             binding.status.text = when (item.status) {
                 DownloadStatus.QUEUED -> context.getString(R.string.download_status_queued)
-                DownloadStatus.DOWNLOADING -> item.statusText.ifBlank {
+                DownloadStatus.DOWNLOADING -> details(item.statusText).ifBlank {
                     context.getString(R.string.download_status_downloading, item.progress)
                 }
-                DownloadStatus.PAUSED -> context.getString(R.string.download_status_paused)
+                DownloadStatus.PAUSED -> item.statusText.ifBlank {
+                    context.getString(R.string.download_status_paused)
+                }
                 DownloadStatus.COMPLETED -> context.getString(R.string.download_status_completed)
                 DownloadStatus.FAILED -> context.getString(
                     R.string.download_status_failed_label,
@@ -56,10 +75,6 @@ class DownloadQueueAdapter(
                 DownloadStatus.CANCELLED -> context.getString(R.string.download_status_cancelled_label)
             }
 
-            val isTerminal = item.status == DownloadStatus.COMPLETED ||
-                item.status == DownloadStatus.CANCELLED
-            binding.cancelButton.visibility =
-                if (isTerminal) android.view.View.GONE else android.view.View.VISIBLE
             when (item.status) {
                 DownloadStatus.DOWNLOADING -> {
                     binding.actionButton.setText(R.string.download_pause)
@@ -86,11 +101,67 @@ class DownloadQueueAdapter(
                     binding.actionButton.setOnClickListener(null)
                 }
             }
-            binding.cancelButton.setOnClickListener { onCancel(item) }
+            val finished = item.status == DownloadStatus.COMPLETED ||
+                item.status == DownloadStatus.CANCELLED
+            binding.cancelButton.setText(
+                if (finished) R.string.download_remove_history else R.string.download_cancel
+            )
+            binding.cancelButton.setOnClickListener {
+                if (finished) DownloadQueueStore.remove(item.id) else onCancel(item)
+            }
         }
     }
 
+    private fun RecyclerView.ViewHolder.showDetails(item: DownloadItem) {
+        val context = itemView.context
+        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.download_details)
+            .setMessage("${item.url}\n\n${item.status}  ${item.progress}%\n${item.statusText}")
+            .setPositiveButton(R.string.download_copy_link) { _, _ ->
+                context.getSystemService(android.content.ClipboardManager::class.java)
+                    .setPrimaryClip(android.content.ClipData.newPlainText("url", item.url))
+            }
+        if (item.status != DownloadStatus.DOWNLOADING && item.status != DownloadStatus.QUEUED) {
+            dialog.setNegativeButton(R.string.download_remove_history) { _, _ ->
+                DownloadQueueStore.remove(item.id)
+            }
+        }
+        if (item.fileUri.isNotBlank()) {
+            dialog.setNeutralButton(R.string.download_open_file) { _, _ ->
+                val uri = android.net.Uri.parse(item.fileUri)
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW)
+                            .setDataAndType(uri, context.contentResolver.getType(uri))
+                            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    )
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun filterLabel(status: DownloadStatus) = when (status) {
+        DownloadStatus.QUEUED -> R.string.download_status_queued
+        DownloadStatus.DOWNLOADING -> R.string.download_filter_active
+        DownloadStatus.PAUSED -> R.string.download_filter_paused
+        DownloadStatus.COMPLETED -> R.string.download_filter_completed
+        DownloadStatus.FAILED -> R.string.download_filter_failed
+        DownloadStatus.CANCELLED -> R.string.download_status_cancelled_label
+    }
+
+    /** Size, speed and time left, only as reported by yt-dlp. */
+    private fun details(line: String): String {
+        val match = PROGRESS.find(line) ?: return line
+        val (size, speed, eta) = match.destructured
+        return "$size   •   $speed   •   ETA $eta"
+    }
+
     companion object {
+        private val PROGRESS = Regex("""of\s+~?\s*(\S+)\s+at\s+(.+?)\s+ETA\s+(\S+)""")
+        fun isTelegram(url: String): Boolean =
+            android.net.Uri.parse(url).host?.lowercase() in setOf("t.me", "telegram.me")
+
         private val DIFF = object : DiffUtil.ItemCallback<DownloadItem>() {
             override fun areItemsTheSame(oldItem: DownloadItem, newItem: DownloadItem) =
                 oldItem.id == newItem.id

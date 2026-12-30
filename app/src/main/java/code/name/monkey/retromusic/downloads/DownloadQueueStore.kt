@@ -32,6 +32,8 @@ data class DownloadItem(
     val status: DownloadStatus = DownloadStatus.QUEUED,
     val progress: Int = 0,
     val statusText: String = "",
+    val title: String = "",
+    val fileUri: String = "",
 )
 
 object DownloadQueueStore {
@@ -55,6 +57,12 @@ object DownloadQueueStore {
     @Synchronized
     fun enqueue(url: String, isAudio: Boolean, quality: Int): DownloadItem {
         ensureInitialized()
+        mutableItems.value.firstOrNull {
+            it.url == url && it.isAudio == isAudio && it.quality == quality &&
+                it.status in setOf(
+                    DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING, DownloadStatus.PAUSED
+                )
+        }?.let { return it }
         val item = DownloadItem(
             id = UUID.randomUUID().toString(),
             url = url,
@@ -77,6 +85,23 @@ object DownloadQueueStore {
     fun update(id: String, transform: (DownloadItem) -> DownloadItem) {
         ensureInitialized()
         replace(mutableItems.value.map { if (it.id == id) transform(it) else it })
+    }
+
+    /** History only: published files stay on the device. */
+    @Synchronized
+    fun remove(id: String) {
+        ensureInitialized()
+        replace(mutableItems.value.filterNot {
+            it.id == id && it.status != DownloadStatus.DOWNLOADING
+        })
+    }
+
+    @Synchronized
+    fun clearFinished() {
+        ensureInitialized()
+        replace(mutableItems.value.filterNot {
+            it.status == DownloadStatus.COMPLETED || it.status == DownloadStatus.CANCELLED
+        })
     }
 
     @Synchronized
@@ -105,6 +130,8 @@ object DownloadQueueStore {
                     .put("status", item.status.name)
                     .put("progress", item.progress)
                     .put("statusText", item.statusText)
+                    .put("title", item.title)
+                    .put("fileUri", item.fileUri)
             )
         }
     }.toString()
@@ -129,7 +156,9 @@ object DownloadQueueStore {
                     quality = item.optInt("quality"),
                     status = recoveredStatus,
                     progress = item.optInt("progress"),
-                    statusText = item.optString("statusText")
+                    statusText = item.optString("statusText"),
+                    title = item.optString("title"),
+                    fileUri = item.optString("fileUri")
                 )
             }
         } catch (error: Exception) {

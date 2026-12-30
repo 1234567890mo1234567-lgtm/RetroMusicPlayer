@@ -131,7 +131,7 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
         binding.ring.popIn()
         binding.glassBackground.setDrifting(true)
         binding.startButton.setOnClickListener { if (running) pause() else start() }
-        binding.resetButton.setOnClickListener { reset() }
+        binding.resetButton.setOnClickListener { showSummary() }
         binding.previousButton.setOnClickListener { MusicPlayerRemote.playPreviousSong() }
         binding.nextButton.setOnClickListener { MusicPlayerRemote.playNextSong() }
         binding.playButton.setOnClickListener {
@@ -353,6 +353,32 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
         binding.ring.setPulsing(false)
         handler.removeCallbacks(tick)
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    /** Shown when a run is reset; distance stays an estimate from the step count. */
+    private fun showSummary() {
+        if (elapsed() == 0L) {
+            reset()
+            return
+        }
+        if (running) pause()
+        val summary = getString(
+            R.string.run_summary_text,
+            format(elapsed() / 1000), steps,
+            binding.distance.text, binding.pace.text
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.run_summary)
+            .setMessage(summary)
+            .setPositiveButton(R.string.run_reset) { _, _ -> reset() }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setNeutralButton(R.string.run_share) { _, _ ->
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_TEXT, summary)
+                startActivity(android.content.Intent.createChooser(send, null))
+            }
+            .show()
     }
 
     private fun reset() {

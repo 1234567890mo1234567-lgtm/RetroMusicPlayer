@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityYtdlpTerminalBinding
 import code.name.monkey.retromusic.downloads.DownloadOutputPublisher
+import code.name.monkey.retromusic.downloads.TerminalOutput
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -44,6 +45,17 @@ class YtDlpTerminalActivity : AppCompatActivity() {
         binding.status.setText(R.string.ytdlp_terminal_ready)
         binding.runButton.setOnClickListener { runCommand() }
         binding.stopButton.setOnClickListener { stopCommand() }
+        binding.historyButton.setOnClickListener {
+            TerminalOutput.showHistory(this) { binding.commandInput.setText(it) }
+        }
+        binding.copyButton.setOnClickListener { TerminalOutput.copy(this, output) }
+        binding.clearButton.setOnClickListener {
+            output.clear()
+            binding.output.text = ""
+        }
+        binding.queueButton.setOnClickListener {
+            TerminalOutput.openInDownloads(this, binding.commandInput.text ?: "")
+        }
     }
 
     private fun runCommand() {
@@ -70,6 +82,7 @@ class YtDlpTerminalActivity : AppCompatActivity() {
             return
         }
 
+        TerminalOutput.remember(this, binding.commandInput.text.toString().trim())
         output.clear()
         binding.output.text = ""
         binding.progress.isVisible = true
@@ -152,8 +165,11 @@ class YtDlpTerminalActivity : AppCompatActivity() {
         if (output.length > MAX_OUTPUT_LENGTH) {
             output.delete(0, output.length - MAX_OUTPUT_LENGTH)
         }
-        binding.output.text = output.toString()
-        binding.outputScroll.post { binding.outputScroll.fullScroll(View.FOCUS_DOWN) }
+        val atBottom = !binding.outputScroll.canScrollVertically(1)
+        binding.output.text = TerminalOutput.colorize(output)
+        if (atBottom) {
+            binding.outputScroll.post { binding.outputScroll.fullScroll(View.FOCUS_DOWN) }
+        }
     }
 
     private fun tokenize(command: String): List<String> {

@@ -32,7 +32,11 @@ object DownloadOutputPublisher {
         }
     }
 
-    fun publish(context: Context, workingDirectory: File): Int {
+    fun publish(
+        context: Context,
+        workingDirectory: File,
+        onPublished: (android.net.Uri) -> Unit = {},
+    ): Int {
         if (!workingDirectory.exists()) return 0
         val files = workingDirectory.walkTopDown()
             .filter { it.isFile && !it.name.endsWith(".part") }
@@ -41,7 +45,7 @@ object DownloadOutputPublisher {
 
         files.forEach { file ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                publishWithMediaStore(context, file)
+                onPublished(publishWithMediaStore(context, file))
             } else {
                 publishToLegacyDownloads(context, file)
             }
@@ -51,7 +55,7 @@ object DownloadOutputPublisher {
     }
 
     @TargetApi(Build.VERSION_CODES.Q)
-    private fun publishWithMediaStore(context: Context, file: File) {
+    private fun publishWithMediaStore(context: Context, file: File): android.net.Uri {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
             put(MediaStore.MediaColumns.MIME_TYPE, mimeType(file))
@@ -73,6 +77,7 @@ object DownloadOutputPublisher {
             values.clear()
             values.put(MediaStore.MediaColumns.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
+            return uri
         } catch (error: Exception) {
             resolver.delete(uri, null, null)
             throw error

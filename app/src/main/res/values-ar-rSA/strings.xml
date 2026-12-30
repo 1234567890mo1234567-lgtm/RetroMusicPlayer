@@ -516,4 +516,27 @@
     <string name="scan_complete">اكتمل المسح: %1$d تم العثور على وسائط صوتية.</string>
     <string name="pref_save_last_directory_summary">When switching to folder view, restore last used directory</string>
     <string name="pref_save_last_directory_title">Save Last Directory</string>
+    <string name="download_details">تفاصيل التنزيل</string>
+    <string name="download_copy_link">نسخ الرابط</string>
+    <string name="download_remove_history">حذف من السجل</string>
+    <string name="download_summary">نشط: %1$d   مكتمل: %2$d   فشل: %3$d</string>
+    <string name="download_filter_all">الكل</string>
+    <string name="download_filter_active">نشط</string>
+    <string name="download_filter_paused">متوقف</string>
+    <string name="download_filter_completed">مكتمل</string>
+    <string name="download_filter_failed">فشل</string>
+    <string name="download_filter_telegram">تيليجرام</string>
+    <string name="terminal_copy">نسخ</string>
+    <string name="terminal_clear">مسح</string>
+    <string name="terminal_to_downloads">تنزيل</string>
+    <string name="download_clear_finished">مسح المكتمل</string>
+    <string name="download_search_history">ابحث في التنزيلات</string>
+    <string name="terminal_history">السجل</string>
+    <string name="download_open_folder">فتح التنزيلات</string>
+    <string name="download_wifi_only">Wi-Fi فقط</string>
+    <string name="download_wifi_waiting">متوقف: مش على Wi-Fi</string>
+    <string name="download_open_file">فتح الملف</string>
+    <string name="run_summary">ملخص الجري</string>
+    <string name="run_share">مشاركة</string>
+    <string name="run_summary_text">الوقت: %1$s\nالخطوات: %2$d\nالمسافة (تقريبية): %3$s كم\nالإيقاع: %4$s /كم</string>
 </resources>

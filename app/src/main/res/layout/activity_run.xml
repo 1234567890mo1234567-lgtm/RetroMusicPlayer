@@ -114,6 +114,8 @@
 
 <com.google.android.material.button.MaterialButton
     android:id="@+id/startButton"
+    android:textColor="#FFFFFFFF"
+    app:backgroundTint="#E8553D"
     android:layout_width="180dp"
     android:layout_height="60dp"
     android:stateListAnimator="@animator/press_bounce"

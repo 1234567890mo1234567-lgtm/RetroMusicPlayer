@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityYtdlpTerminalBinding
 import code.name.monkey.retromusic.downloads.DownloadOutputPublisher
+import code.name.monkey.retromusic.downloads.TerminalOutput
 import code.name.monkey.retromusic.fragments.LibraryViewModel
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
@@ -45,7 +46,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
         reenterTransition = MaterialFadeThrough()
         _binding = ActivityYtdlpTerminalBinding.bind(view)
         libraryViewModel.getFabMargin().observe(viewLifecycleOwner) { margin ->
-            binding.outputScroll.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            binding.bottomBar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = margin
             }
         }
@@ -53,6 +54,17 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
         binding.status.setText(R.string.ytdlp_terminal_ready)
         binding.runButton.setOnClickListener { runCommand() }
         binding.stopButton.setOnClickListener { stopCommand() }
+        binding.historyButton.setOnClickListener {
+            TerminalOutput.showHistory(requireContext()) { binding.commandInput.setText(it) }
+        }
+        binding.copyButton.setOnClickListener { TerminalOutput.copy(requireContext(), output) }
+        binding.clearButton.setOnClickListener {
+            output.clear()
+            binding.output.text = ""
+        }
+        binding.queueButton.setOnClickListener {
+            TerminalOutput.openInDownloads(requireContext(), binding.commandInput.text ?: "")
+        }
     }
 
     private fun runCommand() {
@@ -79,6 +91,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
             return
         }
 
+        TerminalOutput.remember(requireContext(), binding.commandInput.text.toString().trim())
         output.clear()
         binding.output.text = ""
         binding.progress.isVisible = true
@@ -166,8 +179,11 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
         if (output.length > MAX_OUTPUT_LENGTH) {
             output.delete(0, output.length - MAX_OUTPUT_LENGTH)
         }
-        views.output.text = output.toString()
-        views.outputScroll.post { views.outputScroll.fullScroll(View.FOCUS_DOWN) }
+        val atBottom = !views.outputScroll.canScrollVertically(1)
+        views.output.text = TerminalOutput.colorize(output)
+        if (atBottom) {
+            views.outputScroll.post { views.outputScroll.fullScroll(View.FOCUS_DOWN) }
+        }
     }
 
     private fun tokenize(command: String): List<String> {
