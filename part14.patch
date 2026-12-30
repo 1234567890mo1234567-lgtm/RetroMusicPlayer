@@ -1,0 +1,680 @@
+diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/MainActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/MainActivity.kt
+index c25667685..414cf7b4c 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/activities/MainActivity.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/activities/MainActivity.kt
+@@ -35,7 +35,6 @@ import android.view.ViewConfiguration
+ import android.view.MotionEvent
+ import android.view.MenuItem
+ import android.graphics.Rect
+-import android.view.animation.DecelerateInterpolator
+ import android.view.View
+ import android.content.Intent
+ import android.net.Uri
+@@ -395,13 +394,18 @@ class MainActivity : AbsCastActivity() {
+         var direction = if (index > previous) 1 else -1
+         if (container.layoutDirection == View.LAYOUT_DIRECTION_RTL) direction = -direction
+         container.animate().cancel()
+-        container.translationX = direction * container.width * 0.25f
+-        container.alpha = 0.2f
++        container.translationX = direction * container.width * 0.10f
++        container.alpha = 0f
++        container.scaleX = 0.97f
++        container.scaleY = 0.97f
+         container.animate()
+             .translationX(0f)
+             .alpha(1f)
+-            .setDuration(300L)
+-            .setInterpolator(DecelerateInterpolator())
++            .scaleX(1f)
++            .scaleY(1f)
++            .setDuration(420L)
++            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
++            .withLayer()
+             .start()
+     }
+ 
+diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt
+index f82b49fa1..eadc3f7e1 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt
+@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
+ import code.name.monkey.retromusic.R
+ import code.name.monkey.retromusic.databinding.ActivityYtdlpTerminalBinding
+ import code.name.monkey.retromusic.downloads.DownloadOutputPublisher
++import code.name.monkey.retromusic.downloads.Shell
+ import code.name.monkey.retromusic.downloads.TerminalOutput
+ import com.yausername.ffmpeg.FFmpeg
+ import com.yausername.youtubedl_android.YoutubeDL
+@@ -61,6 +62,19 @@ class YtDlpTerminalActivity : AppCompatActivity() {
+     private fun runCommand() {
+         if (commandJob?.isActive == true) return
+ 
++        val typed = binding.commandInput.text?.toString().orEmpty().trim()
++        if (Shell.handles(typed)) {
++            TerminalOutput.remember(this, typed)
++            appendOutput("$ $typed")
++            binding.commandInput.setText("")
++            binding.stopButton.isVisible = true
++            Shell.run(this, typed, { appendOutput(it) }) { result ->
++                binding.stopButton.isVisible = false
++                binding.status.text = result
++            }
++            return
++        }
++
+         val args = try {
+             tokenize(binding.commandInput.text?.toString().orEmpty())
+         } catch (_: IllegalArgumentException) {
+@@ -155,6 +169,7 @@ class YtDlpTerminalActivity : AppCompatActivity() {
+     }
+ 
+     private fun stopCommand() {
++        Shell.stop()
+         processId?.let(YoutubeDL.getInstance()::destroyProcessById)
+         commandJob?.cancel()
+     }
+diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/Shell.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/Shell.kt
+new file mode 100644
+index 000000000..b93ada345
+--- /dev/null
++++ b/app/src/main/java/code/name/monkey/retromusic/downloads/Shell.kt
+@@ -0,0 +1,53 @@
++package code.name.monkey.retromusic.downloads
++
++import android.content.Context
++import android.os.Handler
++import android.os.Looper
++import kotlin.concurrent.thread
++
++/** Android's own sh, limited to what this app may access. The folder is remembered. */
++object Shell {
++    private const val MARK = "__RP__"
++    private var folder: String? = null
++    private var process: Process? = null
++
++    fun handles(command: String): Boolean {
++        val first = command.trim().substringBefore(' ')
++        return command.isNotBlank() && first != "yt-dlp" && !first.startsWith("http")
++    }
++
++    fun run(context: Context, command: String, onLine: (String) -> Unit, onDone: (String) -> Unit) {
++        stop()
++        val main = Handler(Looper.getMainLooper())
++        val start = folder ?: context.filesDir.absolutePath
++        val script = "cd '" + start.replace("'", "'\\''") + "' 2>/dev/null\n" + command +
++            "\n__c=$?\necho \"" + MARK + "$" + "__c:$" + "PWD\""
++        val started = runCatching {
++            ProcessBuilder("/system/bin/sh", "-c", script).redirectErrorStream(true).start()
++        }.getOrElse {
++            onDone("ERROR " + it.message)
++            return
++        }
++        process = started
++        started.outputStream.close()
++        thread {
++            var result = "stopped"
++            runCatching {
++                started.inputStream.bufferedReader().forEachLine { line ->
++                    if (line.startsWith(MARK)) {
++                        folder = line.substringAfter(':')
++                        result = "exit " + line.removePrefix(MARK).substringBefore(':') + "  " + folder
++                    } else {
++                        main.post { onLine(line) }
++                    }
++                }
++            }
++            main.post { onDone(result) }
++        }
++    }
++
++    fun stop() {
++        process?.destroy()
++        process = null
++    }
++}
+diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/TerminalOutput.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/TerminalOutput.kt
+index d8270be4e..0a11e0218 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/downloads/TerminalOutput.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/downloads/TerminalOutput.kt
+@@ -61,6 +61,10 @@ object TerminalOutput {
+     /** Picking an entry only fills the input; the user still presses Run. */
+     fun showHistory(context: Context, onPick: (String) -> Unit) {
+         val items = history(context)
++        if (items.isEmpty()) {
++            android.widget.Toast.makeText(context, R.string.terminal_no_history, android.widget.Toast.LENGTH_SHORT).show()
++            return
++        }
+         MaterialAlertDialogBuilder(context)
+             .setTitle(R.string.terminal_history)
+             .setItems(items.toTypedArray()) { _, index -> onPick(items[index]) }
+diff --git a/app/src/main/java/code/name/monkey/retromusic/fragments/browser/BrowserFragment.kt b/app/src/main/java/code/name/monkey/retromusic/fragments/browser/BrowserFragment.kt
+index 912370007..4dc689ff4 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/fragments/browser/BrowserFragment.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/fragments/browser/BrowserFragment.kt
+@@ -106,7 +106,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
+         ).forEach { (tile, url) ->
+             // Each tile shows the icon that the site itself publishes
+             Glide.with(this)
+-                .load("https://www.google.com/s2/favicons?sz=128&domain=${Uri.parse(url).host}")
++                .load("https://www.google.com/s2/favicons?sz=256&domain=${Uri.parse(url).host}")
+                 .placeholder(R.drawable.ic_web_globe)
+                 .into(tile.getChildAt(0) as ImageView)
+             tile.setOnClickListener { openSite(url) }
+@@ -118,10 +118,46 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
+             openSiteUrlHidden = openSiteUrl
+             openSiteUrl = null
+         }
++        binding.searchButton.setOnClickListener { askSearch() }
+         binding.btnRefresh.setOnClickListener { binding.webView.reload() }
+         binding.btnDownload.setOnClickListener { binding.webView.url?.let(::downloadVideo) }
+     }
+ 
++    private fun askSearch() {
++        val input = android.widget.EditText(requireContext()).apply {
++            hint = getString(R.string.web_search_hint)
++            setSingleLine()
++        }
++        val engines = arrayOf("Google", "DuckDuckGo", "Bing")
++        val bases = listOf(
++            "https://www.google.com/search?q=",
++            "https://duckduckgo.com/?q=",
++            "https://www.bing.com/search?q="
++        )
++        var chosen = 0
++        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
++            .setTitle(engines[chosen])
++            .setView(input)
++        fun go(engine: Int) {
++            val text = input.text.toString().trim()
++            if (text.isEmpty()) return
++            chosen = engine
++            val isAddress = !text.contains(' ') && text.contains('.')
++            openSite(
++                when {
++                    text.startsWith("http") -> text
++                    isAddress -> "https://$text"
++                    else -> bases[chosen] + Uri.encode(text)
++                }
++            )
++        }
++        dialog.setPositiveButton(engines[0]) { _, _ -> go(0) }
++            .setNeutralButton(engines[1]) { _, _ -> go(1) }
++            .setNegativeButton(engines[2]) { _, _ -> go(2) }
++            .setTitle(R.string.web_search_title)
++            .show()
++    }
++
+     private fun openSite(url: String) {
+         // Going back to the same site keeps the page where it was left
+         if (url != openSiteUrlHidden || binding.webView.url == null) {
+diff --git a/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt b/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt
+index 3c08e9ee5..7a6c92cfc 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt
+@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
+ import code.name.monkey.retromusic.R
+ import code.name.monkey.retromusic.databinding.ActivityYtdlpTerminalBinding
+ import code.name.monkey.retromusic.downloads.DownloadOutputPublisher
++import code.name.monkey.retromusic.downloads.Shell
+ import code.name.monkey.retromusic.downloads.TerminalOutput
+ import code.name.monkey.retromusic.fragments.LibraryViewModel
+ import com.yausername.ffmpeg.FFmpeg
+@@ -70,6 +71,19 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+     private fun runCommand() {
+         if (commandJob?.isActive == true) return
+ 
++        val typed = binding.commandInput.text?.toString().orEmpty().trim()
++        if (Shell.handles(typed)) {
++            TerminalOutput.remember(requireContext(), typed)
++            appendOutput("$ $typed")
++            binding.commandInput.setText("")
++            binding.stopButton.isVisible = true
++            Shell.run(requireContext(), typed, { appendOutput(it) }) { result ->
++                _binding?.stopButton?.isVisible = false
++                _binding?.status?.text = result
++            }
++            return
++        }
++
+         val args = try {
+             tokenize(binding.commandInput.text?.toString().orEmpty())
+         } catch (_: IllegalArgumentException) {
+@@ -168,6 +182,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+     }
+ 
+     private fun stopCommand() {
++        Shell.stop()
+         processId?.let(YoutubeDL.getInstance()::destroyProcessById)
+         commandJob?.cancel()
+     }
+diff --git a/app/src/main/java/code/name/monkey/retromusic/model/CategoryInfo.kt b/app/src/main/java/code/name/monkey/retromusic/model/CategoryInfo.kt
+index e7f807183..77f831ff3 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/model/CategoryInfo.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/model/CategoryInfo.kt
+@@ -38,7 +38,7 @@ data class CategoryInfo(
+         Genres(R.id.action_genre, R.string.genres, R.drawable.asld_guitar),
+         Folder(R.id.action_folder, R.string.folders, R.drawable.asld_folder),
+         Videos(R.id.action_video, R.string.videos, R.drawable.ic_video_library),
+-        Terminal(R.id.action_terminal, R.string.ytdlp_terminal, R.drawable.ic_download),
++        Terminal(R.id.action_terminal, R.string.ytdlp_terminal, R.drawable.ic_terminal),
+         Web(R.id.action_web, R.string.web_tab, R.drawable.ic_web_globe),
+         Downloads(R.id.action_downloads, R.string.downloads, R.drawable.ic_download),
+         Search(R.id.action_search, R.string.action_search, R.drawable.ic_search);
+diff --git a/app/src/main/java/code/name/monkey/retromusic/views/CollapsibleEdgeNav.kt b/app/src/main/java/code/name/monkey/retromusic/views/CollapsibleEdgeNav.kt
+index 9b2341f0f..9edb08ae9 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/views/CollapsibleEdgeNav.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/views/CollapsibleEdgeNav.kt
+@@ -10,11 +10,11 @@ import android.annotation.SuppressLint
+ import android.content.Context
+ import android.graphics.Color
+ import android.graphics.Rect
+-import android.graphics.RenderEffect
+-import android.graphics.Shader
+ import android.graphics.drawable.Drawable
+ import android.graphics.drawable.GradientDrawable
+ import android.os.Build
++import android.text.TextUtils
++import android.view.animation.OvershootInterpolator
+ import android.util.AttributeSet
+ import android.view.Gravity
+ import android.view.HapticFeedbackConstants
+@@ -22,18 +22,12 @@ import android.view.MotionEvent
+ import android.view.View
+ import android.view.ViewConfiguration
+ import android.widget.FrameLayout
+-import android.widget.LinearLayout
+-import android.widget.ScrollView
+ import android.widget.TextView
+ import androidx.core.content.edit
+-import androidx.core.view.ViewCompat
+-import androidx.core.view.WindowInsetsCompat
+-import androidx.dynamicanimation.animation.DynamicAnimation
+-import androidx.dynamicanimation.animation.SpringAnimation
+-import androidx.dynamicanimation.animation.SpringForce
+ import code.name.monkey.retromusic.R
+ import kotlin.math.abs
+-import kotlin.math.sqrt
++import kotlin.math.cos
++import kotlin.math.sin
+ 
+ /**
+  * A frosted drawer that floats over the content and never resizes it.
+@@ -64,10 +58,8 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
+     private var position = 0.5f
+ 
+     private val scrim = View(context)
+-    private val list = LinearLayout(context)
+-    private val panel = ScrollView(context)
++    private val arc = FrameLayout(context)
+     private val handle = FrameLayout(context)
+-    private val spring: SpringAnimation
+ 
+     private val rest = Runnable { handle.animate().alpha(IDLE_ALPHA).setDuration(400L).start() }
+ 
+@@ -75,19 +67,12 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
+         onRightEdge = prefs.getBoolean(KEY_RIGHT, false)
+         position = prefs.getFloat(KEY_POSITION, 0.5f)
+ 
+-        scrim.setBackgroundColor(Color.parseColor("#80050810"))
+         scrim.visibility = GONE
+         scrim.setOnClickListener { close() }
+         scrim.contentDescription = context.getString(R.string.nav_close)
+         addView(scrim, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+-
+-        list.orientation = LinearLayout.VERTICAL
+-        list.setPadding(dp(12), dp(12), dp(12), dp(12))
+-        panel.addView(list)
+-        panel.visibility = GONE
+-        panel.isClickable = true
+-        panel.clipToPadding = false
+-        addView(panel, LayoutParams(dp(PANEL_WIDTH), LayoutParams.MATCH_PARENT))
++        arc.clipChildren = false
++        addView(arc, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
+ 
+         val bar = View(context)
+         bar.background = GradientDrawable().apply {
+@@ -103,44 +88,16 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
+         setHandleTouch()
+         addView(handle, LayoutParams(dp(HANDLE_TOUCH_WIDTH), dp(HANDLE_HEIGHT)))
+ 
+-        spring = SpringAnimation(panel, DynamicAnimation.TRANSLATION_X).apply {
+-            spring = SpringForce().apply {
+-                stiffness = STIFFNESS
+-                dampingRatio = DAMPING / (2f * sqrt(STIFFNESS))
+-            }
+-            addEndListener { _, _, _, _ ->
+-                if (!isOpen) panel.visibility = GONE
+-            }
+-        }
+         applySide()
+-
+-        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+-            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+-            panel.setPadding(0, bars.top, 0, bars.bottom)
+-            insets
+-        }
+     }
+ 
+     private fun dp(value: Int) = (value * density).toInt()
+ 
+     private fun applySide() {
+         val gravity = if (onRightEdge) Gravity.RIGHT else Gravity.LEFT
+-        (panel.layoutParams as LayoutParams).gravity = gravity
+-        val radius = dp(20).toFloat()
+-        panel.background = GradientDrawable().apply {
+-            setColor(Color.parseColor("#E60E1524"))
+-            setStroke(dp(1), Color.parseColor("#1FFFFFFF"))
+-            cornerRadii = if (onRightEdge) {
+-                floatArrayOf(radius, radius, 0f, 0f, 0f, 0f, radius, radius)
+-            } else {
+-                floatArrayOf(0f, 0f, radius, radius, radius, radius, 0f, 0f)
+-            }
+-        }
+         val bar = handle.getChildAt(0)
+-        (bar.layoutParams as LayoutParams).gravity =
+-            Gravity.CENTER_VERTICAL or gravity
++        (bar.layoutParams as LayoutParams).gravity = Gravity.CENTER_VERTICAL or gravity
+         bar.requestLayout()
+-        panel.requestLayout()
+         placeHandle()
+     }
+ 
+@@ -232,81 +189,96 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
+         }
+     }
+ 
++    private var entries: List<Entry> = emptyList()
++    private var selected: Int? = null
++
+     fun setEntries(entries: List<Entry>, selected: Int?) {
+-        list.removeAllViews()
+-        for (entry in entries) {
+-            val row = TextView(context)
+-            val active = entry.id == selected
+-            val color = Color.parseColor(if (active) "#FF3DDCFF" else "#FFE8EEF8")
+-            row.text = entry.title
+-            row.textSize = 15f
+-            row.setTextColor(color)
+-            row.gravity = Gravity.CENTER_VERTICAL
+-            row.minHeight = dp(52)
+-            row.compoundDrawablePadding = dp(16)
+-            row.setPaddingRelative(dp(14), 0, dp(14), 0)
+-            row.background = GradientDrawable().apply {
+-                cornerRadius = dp(16).toFloat()
+-                setColor(Color.parseColor(if (active) "#263DDCFF" else "#00000000"))
++        this.entries = entries
++        this.selected = selected
++    }
++
++    /** Round buttons on a half circle around the handle. */
++    fun open() {
++        if (isOpen || entries.isEmpty()) return
++        isOpen = true
++        removeCallbacks(rest)
++        arc.removeAllViews()
++        val radius = dp(if (entries.size > 7) 164 else 136).toFloat()
++        val cell = dp(64)
++        val centerY = (handle.y + handle.height / 2f)
++            .coerceIn(radius + cell, (height - radius - cell).coerceAtLeast(radius + cell))
++        val originX = if (onRightEdge) width - cell / 2f else cell / 2f
++        val originY = handle.y + handle.height / 2f
++        entries.forEachIndexed { index, entry ->
++            val step = if (entries.size == 1) 0.5 else index / (entries.size - 1.0)
++            val angle = Math.toRadians(-90 + 180 * step)
++            val reach = (cos(angle) * radius).toFloat()
++            val x = if (onRightEdge) width - cell - reach else reach
++            val y = centerY + (sin(angle) * radius).toFloat() - cell / 2f
++            val item = button(entry)
++            arc.addView(item, LayoutParams(cell, cell))
++            item.x = originX - cell / 2f
++            item.y = originY - cell / 2f
++            item.alpha = 0f
++            item.scaleX = 0.4f
++            item.scaleY = 0.4f
++            item.animate().x(x).y(y).alpha(1f).scaleX(1f).scaleY(1f)
++                .setStartDelay(index * 18L).setDuration(260L)
++                .setInterpolator(OvershootInterpolator(1.1f)).start()
++        }
++        arc.visibility = VISIBLE
++        scrim.visibility = VISIBLE
++        handle.visibility = INVISIBLE
++        onOpenChanged(true)
++    }
++
++    private fun button(entry: Entry): View {
++        val active = entry.id == selected
++        val color = Color.parseColor(if (active) "#FF3DDCFF" else "#FFE8EEF8")
++        return TextView(context).apply {
++            text = entry.title
++            textSize = 9f
++            maxLines = 1
++            ellipsize = TextUtils.TruncateAt.END
++            gravity = Gravity.CENTER
++            setTextColor(color)
++            setPadding(dp(4), dp(10), dp(4), dp(6))
++            background = GradientDrawable().apply {
++                shape = GradientDrawable.OVAL
++                setColor(Color.parseColor(if (active) "#F0123A52" else "#E6141B2D"))
++                setStroke(dp(1), Color.parseColor("#55FFFFFF"))
+             }
+             entry.icon?.constantState?.newDrawable()?.mutate()?.let { icon ->
+                 icon.setTint(color)
+                 icon.setBounds(0, 0, dp(22), dp(22))
+-                row.setCompoundDrawablesRelative(icon, null, null, null)
++                setCompoundDrawables(null, icon, null, null)
+             }
+-            row.isFocusable = true
+-            row.setOnClickListener {
++            isFocusable = true
++            setOnClickListener {
+                 close()
+                 onSelect(entry.id)
+             }
+-            list.addView(
+-                row,
+-                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(52))
+-            )
+         }
+     }
+ 
+-    fun open() {
+-        if (isOpen) return
+-        isOpen = true
+-        removeCallbacks(rest)
+-        scrim.visibility = VISIBLE
+-        scrim.alpha = 0f
+-        scrim.animate().alpha(1f).setDuration(SCRIM_DURATION).setListener(null).start()
+-        handle.visibility = INVISIBLE
+-        val hidden = if (onRightEdge) dp(PANEL_WIDTH).toFloat() else -dp(PANEL_WIDTH).toFloat()
+-        if (panel.visibility != VISIBLE) panel.translationX = hidden
+-        panel.visibility = VISIBLE
+-        spring.animateToFinalPosition(0f)
+-        blur(true)
+-        onOpenChanged(true)
+-    }
+-
+     fun close() {
+         if (!isOpen) return
+         isOpen = false
+-        scrim.animate().alpha(0f).setDuration(SCRIM_DURATION)
+-            .withEndAction { if (!isOpen) scrim.visibility = GONE }
+-            .start()
++        scrim.visibility = GONE
++        val originY = handle.y + handle.height / 2f
++        for (index in 0 until arc.childCount) {
++            val item = arc.getChildAt(index)
++            item.animate().setStartDelay(0L).setDuration(160L)
++                .x(if (onRightEdge) (width - item.width).toFloat() else 0f)
++                .y(originY - item.height / 2f).alpha(0f).scaleX(0.4f).scaleY(0.4f)
++                .withEndAction { if (!isOpen) arc.visibility = GONE }
++                .start()
++        }
+         handle.visibility = VISIBLE
+-        val hidden = if (onRightEdge) dp(PANEL_WIDTH).toFloat() else -dp(PANEL_WIDTH).toFloat()
+-        spring.animateToFinalPosition(hidden)
+-        blur(false)
+         rest()
+         onOpenChanged(false)
+     }
+ 
+-    private fun blur(on: Boolean) {
+-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+-        val radius = dp(BLUR_RADIUS).toFloat()
+-        val effect = if (on) {
+-            RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP)
+-        } else {
+-            null
+-        }
+-        backdrop().forEach { it.setRenderEffect(effect) }
+-    }
+-
+     /** Shows the handle clearly, then lets it fade again. */
+     fun wake() {
+         removeCallbacks(rest)
+diff --git a/app/src/main/res/drawable/bg_glass_card.xml b/app/src/main/res/drawable/bg_glass_card.xml
+index f75482b1c..136c0c263 100644
+--- a/app/src/main/res/drawable/bg_glass_card.xml
++++ b/app/src/main/res/drawable/bg_glass_card.xml
+@@ -1,8 +1,5 @@
+-<?xml version="1.0" encoding="utf-8"?>
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+-    <solid android:color="@color/glass_fill" />
+-    <stroke
+-        android:width="1dp"
+-        android:color="@color/glass_stroke" />
+-    <corners android:radius="28dp" />
++    <corners android:radius="40dp" />
++    <gradient android:angle="315" android:startColor="#333F2E66" android:centerColor="#1AFFFFFF" android:endColor="#2626728C" />
++    <stroke android:width="1dp" android:color="#40FFFFFF" />
+ </shape>
+diff --git a/app/src/main/res/drawable/ic_terminal.xml b/app/src/main/res/drawable/ic_terminal.xml
+new file mode 100644
+index 000000000..bfa1b10a2
+--- /dev/null
++++ b/app/src/main/res/drawable/ic_terminal.xml
+@@ -0,0 +1,3 @@
++<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
++    <path android:fillColor="#FFFFFFFF" android:pathData="M4,4h16c1.1,0 2,0.9 2,2v12c0,1.1 -0.9,2 -2,2H4c-1.1,0 -2,-0.9 -2,-2V6c0,-1.1 0.9,-2 2,-2zM4,8v10h16V8zM6,10.4L7.4,9l4,4 -4,4L6,15.6 8.6,13zM12,15h6v2h-6z" />
++</vector>
+diff --git a/app/src/main/res/layout/activity_ytdlp_terminal.xml b/app/src/main/res/layout/activity_ytdlp_terminal.xml
+index 0a4b4fa3a..276750121 100644
+--- a/app/src/main/res/layout/activity_ytdlp_terminal.xml
++++ b/app/src/main/res/layout/activity_ytdlp_terminal.xml
+@@ -42,6 +42,11 @@
+             android:layout_width="0dp"
+             android:layout_height="wrap_content"
+             android:layout_weight="1"
++            android:padding="0dp"
++            android:maxLines="1"
++            android:textSize="13sp"
++            android:letterSpacing="0"
++            android:textColor="#B9C6FF"
+             android:text="@string/terminal_history" />
+         <com.google.android.material.button.MaterialButton
+             android:id="@+id/copyButton"
+@@ -49,6 +54,11 @@
+             android:layout_width="0dp"
+             android:layout_height="wrap_content"
+             android:layout_weight="1"
++            android:padding="0dp"
++            android:maxLines="1"
++            android:textSize="13sp"
++            android:letterSpacing="0"
++            android:textColor="#B9C6FF"
+             android:text="@string/terminal_copy" />
+         <com.google.android.material.button.MaterialButton
+             android:id="@+id/clearButton"
+@@ -56,6 +66,11 @@
+             android:layout_width="0dp"
+             android:layout_height="wrap_content"
+             android:layout_weight="1"
++            android:padding="0dp"
++            android:maxLines="1"
++            android:textSize="13sp"
++            android:letterSpacing="0"
++            android:textColor="#B9C6FF"
+             android:text="@string/terminal_clear" />
+         <com.google.android.material.button.MaterialButton
+             android:id="@+id/queueButton"
+@@ -63,6 +78,11 @@
+             android:layout_width="0dp"
+             android:layout_height="wrap_content"
+             android:layout_weight="1"
++            android:padding="0dp"
++            android:maxLines="1"
++            android:textSize="13sp"
++            android:letterSpacing="0"
++            android:textColor="#B9C6FF"
+             android:text="@string/terminal_to_downloads" />
+     </LinearLayout>
+ 
+@@ -121,6 +141,7 @@
+ 
+         <com.google.android.material.button.MaterialButton
+             android:id="@+id/runButton"
++            android:textColor="#101426"
+             android:layout_width="wrap_content"
+             android:layout_height="wrap_content"
+             android:text="@string/ytdlp_terminal_run" />
+diff --git a/app/src/main/res/layout/fragment_browser.xml b/app/src/main/res/layout/fragment_browser.xml
+index ed7b542ef..212c050f4 100644
+--- a/app/src/main/res/layout/fragment_browser.xml
++++ b/app/src/main/res/layout/fragment_browser.xml
+@@ -111,6 +111,17 @@
+                     android:importantForAccessibility="no" />
+             </com.google.android.material.card.MaterialCardView>
+         </LinearLayout>
++
++        <ImageButton
++            android:id="@+id/searchButton"
++            android:layout_width="68dp"
++            android:layout_height="68dp"
++            android:layout_marginTop="18dp"
++            android:background="@drawable/bg_glass_card"
++            android:contentDescription="@string/web_search_title"
++            android:src="@drawable/ic_search"
++            android:stateListAnimator="@animator/press_bounce"
++            app:tint="#FFFFFF" />
+     </LinearLayout>
+ 
+     <FrameLayout
+diff --git a/app/src/main/res/values-ar-rSA/strings.xml b/app/src/main/res/values-ar-rSA/strings.xml
+index 23a886143..10a56c1bb 100644
+--- a/app/src/main/res/values-ar-rSA/strings.xml
++++ b/app/src/main/res/values-ar-rSA/strings.xml
+@@ -539,4 +539,7 @@
+     <string name="run_summary">ملخص الجري</string>
+     <string name="run_share">مشاركة</string>
+     <string name="run_summary_text">الوقت: %1$s\nالخطوات: %2$d\nالمسافة (تقريبية): %3$s كم\nالإيقاع: %4$s /كم</string>
++    <string name="terminal_no_history">لسه مفيش أوامر</string>
++    <string name="web_search_title">ابحث في الويب</string>
++    <string name="web_search_hint">كلمات أو عنوان موقع</string>
+ </resources>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 72336b97a..0cdb2e745 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -595,12 +595,12 @@
+     <string name="download_searching">Searching…</string>
+     <string name="download_search_source">YouTube</string>
+     <string name="download_search_duration">%1$d:%2$02d</string>
+-    <string name="ytdlp_terminal">yt-dlp terminal</string>
+-    <string name="ytdlp_terminal_hint">Enter yt-dlp arguments, for example: --version or -F https://example.com/video</string>
++    <string name="ytdlp_terminal">Terminal</string>
++    <string name="ytdlp_terminal_hint">Type a command, e.g. ls -l</string>
+     <string name="ytdlp_terminal_run">Run command</string>
+     <string name="ytdlp_terminal_stop">Stop</string>
+     <string name="ytdlp_terminal_running">Running yt-dlp…</string>
+-    <string name="ytdlp_terminal_ready">Enter a yt-dlp command</string>
++    <string name="ytdlp_terminal_ready">Ready. Android shell; start with yt-dlp to download</string>
+     <string name="ytdlp_terminal_completed">Command completed (exit code %1$d)</string>
+     <string name="ytdlp_terminal_failed">Command failed: %1$s</string>
+     <string name="ytdlp_terminal_invalid_quotes">Check the command quotes and try again.</string>
+@@ -650,4 +650,7 @@
+     <string name="run_summary">Run summary</string>
+     <string name="run_share">Share</string>
+     <string name="run_summary_text">Time: %1$s\nSteps: %2$d\nDistance (estimate): %3$s km\nPace: %4$s /km</string>
++    <string name="terminal_no_history">No commands yet</string>
++    <string name="web_search_title">Search the web</string>
++    <string name="web_search_hint">Words or address</string>
+ </resources>
