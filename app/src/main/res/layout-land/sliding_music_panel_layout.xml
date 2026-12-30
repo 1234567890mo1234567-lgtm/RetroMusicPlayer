@@ -11,13 +11,12 @@
         android:layout_height="match_parent">
 
         <code.name.monkey.retromusic.views.TintedNavigationRailView
-            android:id="@+id/navigationView"
-            style="@style/Widget.Material3.NavigationRailView"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            app:itemHorizontalTranslationEnabled="false"
-            app:menu="@menu/bottom_navigation_main"
-            tools:viewBindingType="com.google.android.material.navigation.NavigationBarView" />
+        android:id="@+id/navigationView"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        app:menu="@menu/bottom_navigation_main"
+        tools:viewBindingType="com.google.android.material.navigation.NavigationBarView" />
 
         <androidx.fragment.app.FragmentContainerView
             android:id="@+id/fragment_container"
@@ -55,4 +54,11 @@
             tools:layout="@layout/fragment_mini_player" />
 
     </FrameLayout>
+
+    <code.name.monkey.retromusic.views.CollapsibleEdgeNav
+        android:id="@+id/edgeNav"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:elevation="32dp"
+        android:outlineProvider="none" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

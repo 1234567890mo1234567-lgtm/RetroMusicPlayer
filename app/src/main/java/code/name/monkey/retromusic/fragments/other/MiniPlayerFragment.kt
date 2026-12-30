@@ -149,6 +149,7 @@ open class MiniPlayerFragment : AbsMusicServiceFragment(R.layout.fragment_mini_p
     }
 
     protected fun updatePlayPauseDrawableState() {
+        binding.waveform.playing = MusicPlayerRemote.isPlaying
         if (MusicPlayerRemote.isPlaying) {
             binding.miniPlayerPlayPauseButton.setImageResource(R.drawable.ic_pause)
         } else {

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="chip_fill">#0F0B1526</color>
+    <color name="chip_stroke">#1F0B1526</color>
+    <color name="chip_text">#FF182235</color>
+    <color name="chip_text_active">#FF04131C</color>
+    <color name="mini_fill">#F2FFFFFF</color>
+    <color name="mini_stroke">#1F0B1526</color>
+    <color name="card_fill">#0A0B1526</color>
+    <color name="wave">#FF0A8FB0</color>
+</resources>

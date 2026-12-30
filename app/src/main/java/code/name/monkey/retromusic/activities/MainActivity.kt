@@ -15,20 +15,25 @@
 package code.name.monkey.retromusic.activities
 
 import kotlin.math.abs
-import com.google.android.material.sidesheet.SideSheetDialog
-import com.google.android.material.button.MaterialButton
+import android.content.res.Configuration
+import android.graphics.Color
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.widget.Toolbar
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentManager
+import androidx.navigation.fragment.NavHostFragment
+import code.name.monkey.retromusic.views.ChipStrip
+import code.name.monkey.retromusic.views.CollapsibleEdgeNav
+import code.name.monkey.retromusic.views.TopAppBarLayout
+import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import androidx.core.content.ContextCompat
 import android.widget.SeekBar
-import android.widget.ScrollView
-import android.widget.LinearLayout
 import android.webkit.WebView
 import android.view.ViewGroup
 import android.view.ViewConfiguration
 import android.view.MotionEvent
 import android.view.MenuItem
-import android.view.Gravity
-import android.graphics.drawable.Drawable
 import android.graphics.Rect
 import android.view.animation.DecelerateInterpolator
 import android.view.View
@@ -68,6 +73,7 @@ class MainActivity : AbsCastActivity() {
         setTaskDescriptionColorAuto()
         hideStatusBar()
         updateTabs()
+        setupEdgeNav()
         AppRater.appLaunched(this)
 
         setupNavigationController()
@@ -97,6 +103,18 @@ class MainActivity : AbsCastActivity() {
                 } else categoryInfo.category.id
             )
         }
+        val host = supportFragmentManager.findFragmentById(R.id.fragment_container) as NavHostFragment
+        host.childFragmentManager.registerFragmentLifecycleCallbacks(
+            object : FragmentManager.FragmentLifecycleCallbacks() {
+                override fun onFragmentViewCreated(
+                    fm: FragmentManager,
+                    f: Fragment,
+                    v: View,
+                    savedInstanceState: Bundle?
+                ) = decorateScreen(v)
+            },
+            false
+        )
         navController.graph = navGraph
         navigationView.setupWithNavController(navController)
         // Scroll Fragment to top
@@ -108,6 +126,7 @@ class MainActivity : AbsCastActivity() {
             }
         }
         navController.addOnDestinationChangedListener { _, destination, _ ->
+            edgeNav.setEntries(navEntries(), destination.id)
             if (destination.id == navGraph.startDestinationId) {
                 currentFragment(R.id.fragment_container)?.enterTransition = null
             }
@@ -137,6 +156,8 @@ class MainActivity : AbsCastActivity() {
     private var swipeStartY = 0f
     private var swipeAllowed = false
     private var swiping = false
+    private var fromEdge = false
+    private var edgeSwiping = false
 
     // A sideways swipe over a tab moves to the next one. Past the first tab it opens the side menu.
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
@@ -148,6 +169,15 @@ class MainActivity : AbsCastActivity() {
                 swipeStartY = event.rawY
                 swiping = false
                 swipeAllowed = canSwipeFrom(event.rawX.toInt(), event.rawY.toInt())
+                val zone = CollapsibleEdgeNav.EDGE_SWIPE_ZONE * resources.displayMetrics.density
+                fromEdge = !edgeNav.isOpen &&
+                    getBottomSheetBehavior().state == BottomSheetBehavior.STATE_COLLAPSED &&
+                    if (edgeNav.onRightEdge) {
+                        event.rawX > window.decorView.width - zone
+                    } else {
+                        event.rawX < zone
+                    }
+                if (fromEdge) edgeNav.wake()
             }
 
             MotionEvent.ACTION_POINTER_DOWN -> swipeAllowed = false
@@ -155,6 +185,22 @@ class MainActivity : AbsCastActivity() {
             MotionEvent.ACTION_MOVE -> {
                 if (swiping) return true
                 val slop = ViewConfiguration.get(this).scaledTouchSlop * 3
+                if (!edgeNav.isOpen && abs(dy) > slop && abs(dy) > abs(dx)) edgeNav.hideForScroll()
+                val inwards = if (edgeNav.onRightEdge) -dx else dx
+                val openDistance = CollapsibleEdgeNav.SWIPE_OPEN_DISTANCE *
+                    resources.displayMetrics.density
+                if (fromEdge && inwards > openDistance && inwards > abs(dy)) {
+                    fromEdge = false
+                    swipeAllowed = false
+                    swiping = true
+                    edgeSwiping = true
+                    val cancel = MotionEvent.obtain(event)
+                    cancel.action = MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                    showSideMenu()
+                    return true
+                }
                 if (swipeAllowed && abs(dy) > slop) {
                     swipeAllowed = abs(dx) > abs(dy) * 2
                 }
@@ -173,9 +219,12 @@ class MainActivity : AbsCastActivity() {
                 if (swiping) {
                     swiping = false
                     val distance = 72 * resources.displayMetrics.density
-                    if (event.actionMasked == MotionEvent.ACTION_UP && abs(dx) > distance) {
+                    if (!edgeSwiping && event.actionMasked == MotionEvent.ACTION_UP &&
+                        abs(dx) > distance
+                    ) {
                         onTabSwipe(dx)
                     }
+                    edgeSwiping = false
                     return true
                 }
             }
@@ -192,9 +241,10 @@ class MainActivity : AbsCastActivity() {
         val destination = findNavController(R.id.fragment_container).currentDestination?.id
         if (tabIndex(destination) < 0) return false
         if (getBottomSheetBehavior().state != BottomSheetBehavior.STATE_COLLAPSED) return false
-        // Leave the mini player and the bottom bar alone
+        // Leave the mini player and the open drawer alone
+        if (edgeNav.isOpen) return false
         val bounds = Rect()
-        for (id in listOf(R.id.slidingPanel, R.id.navigationView)) {
+        for (id in listOf(R.id.slidingPanel)) {
             val view = findViewById<View>(id) ?: continue
             if (view.isShown && view.getGlobalVisibleRect(bounds) && bounds.contains(x, y)) {
                 return false
@@ -230,57 +280,103 @@ class MainActivity : AbsCastActivity() {
         }
     }
 
-    private fun showSideMenu() {
-        val sheet = SideSheetDialog(this)
-        sheet.setSheetEdge(Gravity.START)
-        val padding = (12 * resources.displayMetrics.density).toInt()
-        val list = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(padding, padding * 4, padding, padding)
-        }
-
-        fun addEntry(title: CharSequence, icon: Drawable?, action: () -> Unit) {
-            val button = MaterialButton(
-                this, null, androidx.appcompat.R.attr.borderlessButtonStyle
-            )
-            button.text = title
-            button.icon = icon
-            button.gravity = Gravity.START or Gravity.CENTER_VERTICAL
-            button.setOnClickListener {
-                sheet.dismiss()
-                action()
-            }
-            list.addView(
-                button,
-                LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                )
-            )
-            button.popIn(list.childCount * 40L)
-        }
-
+    private fun tabEntries(): List<CollapsibleEdgeNav.Entry> {
         val menu = navigationView.menu
-        for (index in 0 until menu.size()) {
-            val item = menu.getItem(index)
-            addEntry(item.title ?: continue, item.icon?.constantState?.newDrawable()?.mutate()) {
-                navigationView.selectedItemId = item.itemId
-            }
+        return (0 until menu.size()).map {
+            val item = menu.getItem(it)
+            CollapsibleEdgeNav.Entry(item.itemId, item.title ?: "", item.icon)
         }
-        addEntry(getString(R.string.running_mode), null) {
-            startActivity(Intent(this, RunActivity::class.java))
-        }
-        addEntry(
+    }
+
+    private fun navEntries(): List<CollapsibleEdgeNav.Entry> = tabEntries() + listOf(
+        CollapsibleEdgeNav.Entry(
+            R.id.settings_fragment,
             getString(R.string.action_settings),
             ContextCompat.getDrawable(this, R.drawable.ic_settings)
-        ) {
-            findNavController(R.id.fragment_container).navigate(R.id.settings_fragment)
+        ),
+        CollapsibleEdgeNav.Entry(
+            R.id.action_running_mode,
+            getString(R.string.running_mode),
+            ContextCompat.getDrawable(this, R.drawable.ic_run)
+        )
+    )
+
+    private fun openDestination(id: Int) {
+        val controller = findNavController(R.id.fragment_container)
+        val current = controller.currentDestination?.id
+        if (id == R.id.action_running_mode) {
+            startActivity(Intent(this, RunActivity::class.java))
+        } else if (id == current) {
+            (currentFragment(R.id.fragment_container) as? IScrollHelper)?.scrollToTop()
+        } else if (id == R.id.settings_fragment) {
+            controller.navigate(id)
+        } else {
+            if (current == R.id.settings_fragment) controller.popBackStack()
+            navigationView.selectedItemId = id
         }
-        sheet.setContentView(ScrollView(this).apply { addView(list) })
-        sheet.show()
+    }
+
+    private fun showSideMenu() {
+        val current = findNavController(R.id.fragment_container).currentDestination?.id
+        edgeNav.setEntries(navEntries(), current)
+        edgeNav.open()
+    }
+
+    private fun setupEdgeNav() {
+        edgeNav.onSelect = ::openDestination
+        edgeNav.backdrop = {
+            listOfNotNull(findViewById<View>(R.id.fragment_container), slidingPanel)
+        }
+        // The handle and swipes open the drawer too, so fill it as soon as it opens
+        var backCallback: OnBackPressedCallback? = null
+        edgeNav.onOpenChanged = { open ->
+            backCallback?.remove()
+            backCallback = null
+            if (open) {
+                backCallback = object : OnBackPressedCallback(true) {
+                    override fun handleOnBackPressed() = edgeNav.close()
+                }.also { onBackPressedDispatcher.addCallback(this, it) }
+            }
+        }
+    }
+
+    // Puts the menu button and the chip row on every tab screen as it is created
+    private fun decorateScreen(view: View) {
+        val destination = findNavController(R.id.fragment_container).currentDestination?.id ?: return
+        val isTab = tabIndex(destination) >= 0
+        if (!isTab && destination != R.id.settings_fragment) return
+        val appBar = view.findViewById<AppBarLayout>(R.id.appBarLayout) ?: return
+        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+        if (night) {
+            view.setBackgroundResource(R.drawable.bg_ambient)
+            appBar.setBackgroundColor(Color.TRANSPARENT)
+        }
+        val toolbar = (appBar as? TopAppBarLayout)?.toolbar ?: view.findViewById<Toolbar>(R.id.toolbar)
+        if (toolbar != null) {
+            if (night) toolbar.setBackgroundColor(Color.TRANSPARENT)
+            if (isTab) {
+                toolbar.setNavigationIcon(R.drawable.ic_menu_edge)
+                toolbar.setNavigationContentDescription(R.string.side_menu)
+                toolbar.setNavigationOnClickListener { showSideMenu() }
+            }
+        }
+        val strip = ChipStrip(this)
+        strip.setEntries(navEntries(), destination, ::openDestination)
+        appBar.addView(
+            strip,
+            AppBarLayout.LayoutParams(
+                AppBarLayout.LayoutParams.MATCH_PARENT,
+                AppBarLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_search) {
+            findNavController(R.id.fragment_container).navigate(R.id.action_search)
+            return true
+        }
         if (item.itemId == R.id.action_running_mode) {
             startActivity(Intent(this, RunActivity::class.java))
             return true
@@ -295,7 +391,6 @@ class MainActivity : AbsCastActivity() {
         val previous = lastTabIndex
         lastTabIndex = index
         if (previous < 0 || previous == index) return
-        navigationView.findViewById<View>(id)?.popIn()
         val container = findViewById<View>(R.id.fragment_container)
         var direction = if (index > previous) 1 else -1
         if (container.layoutDirection == View.LAYOUT_DIRECTION_RTL) direction = -direction

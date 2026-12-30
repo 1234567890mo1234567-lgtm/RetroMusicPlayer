@@ -113,6 +113,7 @@ dependencies {
 
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.annotation)
+    implementation(libs.androidx.dynamicanimation)
     implementation(libs.androidx.constraintLayout)
     implementation(libs.androidx.recyclerview)
     implementation(libs.androidx.preference.ktx)
