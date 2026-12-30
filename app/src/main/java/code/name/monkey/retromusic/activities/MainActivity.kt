@@ -66,6 +66,8 @@ class MainActivity : AbsCastActivity() {
     companion object {
         const val TAG = "MainActivity"
         const val EXPAND_PANEL = "expand_panel"
+        // Not a destination, only an id for the drawer row
+        private const val JUMP_ROPE_ENTRY = -2
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -290,24 +292,33 @@ class MainActivity : AbsCastActivity() {
         }
     }
 
-    private fun navEntries(): List<CollapsibleEdgeNav.Entry> = tabEntries() + listOf(
-        CollapsibleEdgeNav.Entry(
-            R.id.settings_fragment,
-            getString(R.string.action_settings),
-            ContextCompat.getDrawable(this, R.drawable.ic_settings)
-        ),
-        CollapsibleEdgeNav.Entry(
-            R.id.action_running_mode,
-            getString(R.string.running_mode),
-            ContextCompat.getDrawable(this, R.drawable.ic_run)
+    private fun navEntries(): List<CollapsibleEdgeNav.Entry> {
+        val tabs = tabEntries()
+        fun entry(id: Int, title: Int, icon: Int) = CollapsibleEdgeNav.Entry(
+            id, getString(title), ContextCompat.getDrawable(this, icon)
         )
-    )
+        // Listed even when their tab is switched off, so that they can always be found
+        val extras = listOf(
+            entry(R.id.action_downloads, R.string.downloads, R.drawable.ic_download),
+            entry(R.id.action_terminal, R.string.ytdlp_terminal, R.drawable.ic_terminal),
+            entry(R.id.settings_fragment, R.string.action_settings, R.drawable.ic_settings),
+            entry(R.id.action_running_mode, R.string.running_mode, R.drawable.ic_run),
+            entry(JUMP_ROPE_ENTRY, R.string.jump_rope, R.drawable.ic_jump_rope)
+        )
+        return tabs + extras.filter { extra -> tabs.none { it.id == extra.id } }
+    }
 
     private fun openDestination(id: Int) {
         val controller = findNavController(R.id.fragment_container)
         val current = controller.currentDestination?.id
         if (id == R.id.action_running_mode) {
             startActivity(Intent(this, RunActivity::class.java))
+        } else if (id == JUMP_ROPE_ENTRY) {
+            startActivity(Intent(this, JumpRopeActivity::class.java))
+        } else if (id == R.id.action_downloads && tabIndex(id) < 0) {
+            startActivity(Intent(this, DownloadQueueActivity::class.java))
+        } else if (id == R.id.action_terminal && tabIndex(id) < 0) {
+            startActivity(Intent(this, YtDlpTerminalActivity::class.java))
         } else if (id == current) {
             (currentFragment(R.id.fragment_container) as? IScrollHelper)?.scrollToTop()
         } else if (id == R.id.settings_fragment) {
