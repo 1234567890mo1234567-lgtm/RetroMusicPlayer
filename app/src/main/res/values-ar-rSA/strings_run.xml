@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="running_mode">وضع الجري</string>
+    <string name="side_menu">القايمة</string>
+    <string name="run_free">ساعة إيقاف</string>
+    <string name="run_minutes">%d دقيقة</string>
+    <string name="run_interval">جري %1$d / مشي %2$d</string>
+    <string name="run_start">ابدأ</string>
+    <string name="run_pause">إيقاف مؤقت</string>
+    <string name="run_reset">تصفير</string>
+    <string name="run_phase_run">اجري</string>
+    <string name="run_phase_walk">امشي</string>
+    <string name="run_done">عاش يا بطل!</string>
+    <string name="run_music">موسيقى الجري</string>
+    <string name="run_all_songs">كل الأغاني (عشوائي)</string>
+    <string name="run_no_songs">مفيش أغاني هنا</string>
+    <string name="run_exit">توقف الجرية دي؟</string>
+</resources>

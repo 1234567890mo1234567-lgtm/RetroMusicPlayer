@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="running_mode">Running mode</string>
+    <string name="side_menu">Menu</string>
+    <string name="run_free">Stopwatch</string>
+    <string name="run_minutes">%d min</string>
+    <string name="run_interval">Run %1$d / walk %2$d</string>
+    <string name="run_start">Start</string>
+    <string name="run_pause">Pause</string>
+    <string name="run_reset">Reset</string>
+    <string name="run_phase_run">Run</string>
+    <string name="run_phase_walk">Walk</string>
+    <string name="run_done">Well done!</string>
+    <string name="run_music">Running music</string>
+    <string name="run_all_songs">All songs (shuffle)</string>
+    <string name="run_no_songs">No songs there</string>
+    <string name="run_exit">Stop this run?</string>
+</resources>

@@ -14,6 +14,22 @@
  */
 package code.name.monkey.retromusic.activities
 
+import kotlin.math.abs
+import com.google.android.material.sidesheet.SideSheetDialog
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import androidx.core.content.ContextCompat
+import android.widget.SeekBar
+import android.widget.ScrollView
+import android.widget.LinearLayout
+import android.webkit.WebView
+import android.view.ViewGroup
+import android.view.ViewConfiguration
+import android.view.MotionEvent
+import android.view.MenuItem
+import android.view.Gravity
+import android.graphics.drawable.Drawable
+import android.graphics.Rect
 import android.view.animation.DecelerateInterpolator
 import android.view.View
 import android.content.Intent
@@ -117,6 +133,160 @@ class MainActivity : AbsCastActivity() {
     }
 
     private var lastTabIndex = -1
+    private var swipeStartX = 0f
+    private var swipeStartY = 0f
+    private var swipeAllowed = false
+    private var swiping = false
+
+    // A sideways swipe over a tab moves to the next one. Past the first tab it opens the side menu.
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val dx = event.rawX - swipeStartX
+        val dy = event.rawY - swipeStartY
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                swipeStartX = event.rawX
+                swipeStartY = event.rawY
+                swiping = false
+                swipeAllowed = canSwipeFrom(event.rawX.toInt(), event.rawY.toInt())
+            }
+
+            MotionEvent.ACTION_POINTER_DOWN -> swipeAllowed = false
+
+            MotionEvent.ACTION_MOVE -> {
+                if (swiping) return true
+                val slop = ViewConfiguration.get(this).scaledTouchSlop * 3
+                if (swipeAllowed && abs(dy) > slop) {
+                    swipeAllowed = abs(dx) > abs(dy) * 2
+                }
+                if (swipeAllowed && abs(dx) > slop && abs(dx) > abs(dy) * 2) {
+                    swiping = true
+                    // Cancel the press so that the item under the finger is not clicked
+                    val cancel = MotionEvent.obtain(event)
+                    cancel.action = MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                    return true
+                }
+            }
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                if (swiping) {
+                    swiping = false
+                    val distance = 72 * resources.displayMetrics.density
+                    if (event.actionMasked == MotionEvent.ACTION_UP && abs(dx) > distance) {
+                        onTabSwipe(dx)
+                    }
+                    return true
+                }
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    private fun tabIndex(id: Int?): Int {
+        val menu = navigationView.menu
+        return (0 until menu.size()).indexOfFirst { menu.getItem(it).itemId == id }
+    }
+
+    private fun canSwipeFrom(x: Int, y: Int): Boolean {
+        val destination = findNavController(R.id.fragment_container).currentDestination?.id
+        if (tabIndex(destination) < 0) return false
+        if (getBottomSheetBehavior().state != BottomSheetBehavior.STATE_COLLAPSED) return false
+        // Leave the mini player and the bottom bar alone
+        val bounds = Rect()
+        for (id in listOf(R.id.slidingPanel, R.id.navigationView)) {
+            val view = findViewById<View>(id) ?: continue
+            if (view.isShown && view.getGlobalVisibleRect(bounds) && bounds.contains(x, y)) {
+                return false
+            }
+        }
+        return !hasSidewaysContent(findViewById(R.id.fragment_container), x, y)
+    }
+
+    private fun hasSidewaysContent(view: View, x: Int, y: Int): Boolean {
+        val bounds = Rect()
+        if (!view.isShown || !view.getGlobalVisibleRect(bounds) || !bounds.contains(x, y)) {
+            return false
+        }
+        // Web pages, sliders and horizontal lists use sideways swipes themselves
+        if (view is WebView || view is SeekBar || view.canScrollHorizontally(1) ||
+            view.canScrollHorizontally(-1)
+        ) {
+            return true
+        }
+        return view is ViewGroup &&
+            (0 until view.childCount).any { hasSidewaysContent(view.getChildAt(it), x, y) }
+    }
+
+    private fun onTabSwipe(dx: Float) {
+        val rtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val step = if ((dx < 0) != rtl) 1 else -1
+        val current = tabIndex(findNavController(R.id.fragment_container).currentDestination?.id)
+        val next = current + step
+        if (next < 0) {
+            showSideMenu()
+        } else if (next < navigationView.menu.size()) {
+            navigationView.selectedItemId = navigationView.menu.getItem(next).itemId
+        }
+    }
+
+    private fun showSideMenu() {
+        val sheet = SideSheetDialog(this)
+        sheet.setSheetEdge(Gravity.START)
+        val padding = (12 * resources.displayMetrics.density).toInt()
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padding, padding * 4, padding, padding)
+        }
+
+        fun addEntry(title: CharSequence, icon: Drawable?, action: () -> Unit) {
+            val button = MaterialButton(
+                this, null, androidx.appcompat.R.attr.borderlessButtonStyle
+            )
+            button.text = title
+            button.icon = icon
+            button.gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            button.setOnClickListener {
+                sheet.dismiss()
+                action()
+            }
+            list.addView(
+                button,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+            button.popIn(list.childCount * 40L)
+        }
+
+        val menu = navigationView.menu
+        for (index in 0 until menu.size()) {
+            val item = menu.getItem(index)
+            addEntry(item.title ?: continue, item.icon?.constantState?.newDrawable()?.mutate()) {
+                navigationView.selectedItemId = item.itemId
+            }
+        }
+        addEntry(getString(R.string.running_mode), null) {
+            startActivity(Intent(this, RunActivity::class.java))
+        }
+        addEntry(
+            getString(R.string.action_settings),
+            ContextCompat.getDrawable(this, R.drawable.ic_settings)
+        ) {
+            findNavController(R.id.fragment_container).navigate(R.id.settings_fragment)
+        }
+        sheet.setContentView(ScrollView(this).apply { addView(list) })
+        sheet.show()
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.action_running_mode) {
+            startActivity(Intent(this, RunActivity::class.java))
+            return true
+        }
+        return super.onOptionsItemSelected(item)
+    }
 
     private fun animateTabChange(id: Int) {
         val menu = navigationView.menu
