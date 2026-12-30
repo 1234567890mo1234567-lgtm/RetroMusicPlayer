@@ -46,6 +46,9 @@ class YtDlpTerminalActivity : AppCompatActivity() {
         binding.status.setText(R.string.ytdlp_terminal_ready)
         binding.runButton.setOnClickListener { runCommand() }
         binding.stopButton.setOnClickListener { stopCommand() }
+        binding.quickButton.setOnClickListener {
+            TerminalOutput.showQuick(this) { binding.commandInput.setText(it) }
+        }
         binding.historyButton.setOnClickListener {
             TerminalOutput.showHistory(this) { binding.commandInput.setText(it) }
         }
@@ -234,6 +237,7 @@ class YtDlpTerminalActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        Shell.stop()
         processId?.let(YoutubeDL.getInstance()::destroyProcessById)
         commandJob?.cancel()
         super.onDestroy()

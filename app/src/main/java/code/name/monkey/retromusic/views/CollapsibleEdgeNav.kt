@@ -6,6 +6,7 @@
  */
 package code.name.monkey.retromusic.views
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
@@ -13,7 +14,6 @@ import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
-import android.text.TextUtils
 import android.view.animation.OvershootInterpolator
 import android.util.AttributeSet
 import android.view.Gravity
@@ -22,7 +22,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.widget.FrameLayout
-import android.widget.TextView
+import android.widget.ImageView
 import androidx.core.content.edit
 import code.name.monkey.retromusic.R
 import kotlin.math.abs
@@ -191,6 +191,7 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
 
     private var entries: List<Entry> = emptyList()
     private var selected: Int? = null
+    private val animators = mutableListOf<ValueAnimator>()
 
     fun setEntries(entries: List<Entry>, selected: Int?) {
         this.entries = entries
@@ -202,29 +203,43 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
         if (isOpen || entries.isEmpty()) return
         isOpen = true
         removeCallbacks(rest)
+        stopAnimations()
         arc.removeAllViews()
-        val radius = dp(if (entries.size > 7) 164 else 136).toFloat()
-        val cell = dp(64)
-        val centerY = (handle.y + handle.height / 2f)
-            .coerceIn(radius + cell, (height - radius - cell).coerceAtLeast(radius + cell))
-        val originX = if (onRightEdge) width - cell / 2f else cell / 2f
+        val cell = dp(CELL)
+        // Grow the circle when there are many buttons, so that they never overlap
+        val gap = Math.PI / (entries.size - 1).coerceAtLeast(1)
+        val wanted = ((cell + dp(6)) / (2 * sin(gap / 2))).toFloat()
+        val radius = wanted.coerceAtLeast(dp(112).toFloat())
+            .coerceAtMost(minOf(width - cell, height / 2 - cell).toFloat())
         val originY = handle.y + handle.height / 2f
+        val lowest = radius + cell / 2f
+        val centerY = originY.coerceIn(lowest, (height - lowest).coerceAtLeast(lowest))
         entries.forEachIndexed { index, entry ->
             val step = if (entries.size == 1) 0.5 else index / (entries.size - 1.0)
-            val angle = Math.toRadians(-90 + 180 * step)
-            val reach = (cos(angle) * radius).toFloat()
-            val x = if (onRightEdge) width - cell - reach else reach
-            val y = centerY + (sin(angle) * radius).toFloat() - cell / 2f
+            val target = -90 + 180 * step
             val item = button(entry)
             arc.addView(item, LayoutParams(cell, cell))
-            item.x = originX - cell / 2f
-            item.y = originY - cell / 2f
-            item.alpha = 0f
-            item.scaleX = 0.4f
-            item.scaleY = 0.4f
-            item.animate().x(x).y(y).alpha(1f).scaleX(1f).scaleY(1f)
-                .setStartDelay(index * 18L).setDuration(260L)
-                .setInterpolator(OvershootInterpolator(1.1f)).start()
+            // Each button unrolls along the circle from the top to its place
+            fun place(t: Float) {
+                val angle = Math.toRadians(-90 + (target + 90) * t)
+                val reach = (cos(angle) * radius * t).toFloat()
+                item.x = if (onRightEdge) width - cell - reach else reach
+                item.y = originY + (centerY - originY) * t +
+                    (sin(angle) * radius * t).toFloat() - cell / 2f
+                val size = 0.3f + 0.7f * t
+                item.scaleX = size
+                item.scaleY = size
+                item.alpha = t.coerceIn(0f, 1f)
+                item.rotation = (if (onRightEdge) 120f else -120f) * (1f - t)
+            }
+            place(0f)
+            animators += ValueAnimator.ofFloat(0f, 1f).apply {
+                startDelay = index * 30L
+                duration = 420L
+                interpolator = OvershootInterpolator(0.9f)
+                addUpdateListener { place(it.animatedValue as Float) }
+                start()
+            }
         }
         arc.visibility = VISIBLE
         scrim.visibility = VISIBLE
@@ -232,17 +247,19 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
         onOpenChanged(true)
     }
 
+    private fun stopAnimations() {
+        animators.forEach { it.cancel() }
+        animators.clear()
+    }
+
     private fun button(entry: Entry): View {
         val active = entry.id == selected
         val color = Color.parseColor(if (active) "#FF3DDCFF" else "#FFE8EEF8")
-        return TextView(context).apply {
-            text = entry.title
-            textSize = 9f
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            gravity = Gravity.CENTER
-            setTextColor(color)
-            setPadding(dp(4), dp(10), dp(4), dp(6))
+        return ImageView(context).apply {
+            // Icons only; the name is still read out by screen readers
+            contentDescription = entry.title
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            setPadding(dp(11), dp(11), dp(11), dp(11))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(Color.parseColor(if (active) "#F0123A52" else "#E6141B2D"))
@@ -250,9 +267,9 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
             }
             entry.icon?.constantState?.newDrawable()?.mutate()?.let { icon ->
                 icon.setTint(color)
-                icon.setBounds(0, 0, dp(22), dp(22))
-                setCompoundDrawables(null, icon, null, null)
+                setImageDrawable(icon)
             }
+            isClickable = true
             isFocusable = true
             setOnClickListener {
                 close()
@@ -264,13 +281,14 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
     fun close() {
         if (!isOpen) return
         isOpen = false
+        stopAnimations()
         scrim.visibility = GONE
         val originY = handle.y + handle.height / 2f
         for (index in 0 until arc.childCount) {
             val item = arc.getChildAt(index)
             item.animate().setStartDelay(0L).setDuration(160L)
                 .x(if (onRightEdge) (width - item.width).toFloat() else 0f)
-                .y(originY - item.height / 2f).alpha(0f).scaleX(0.4f).scaleY(0.4f)
+                .y(originY - item.height / 2f).alpha(0f).scaleX(0.3f).scaleY(0.3f).rotation(0f)
                 .withEndAction { if (!isOpen) arc.visibility = GONE }
                 .start()
         }
@@ -318,7 +336,8 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
         private const val HANDLE_BAR_WIDTH = 5
         private const val HANDLE_TOUCH_WIDTH = 24
         private const val HANDLE_HEIGHT = 96
-        private const val IDLE_ALPHA = 0.35f
+        private const val IDLE_ALPHA = 0.6f
+        private const val CELL = 48
         private const val IDLE_DELAY = 2500L
         private const val KEY_RIGHT = "right_edge"
         private const val KEY_POSITION = "position"

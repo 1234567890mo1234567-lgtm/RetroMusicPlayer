@@ -142,6 +142,9 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
             }
         }
         binding.musicButton.setOnClickListener { chooseMusic() }
+        binding.jumpButton.setOnClickListener {
+            startActivity(android.content.Intent(this, JumpRopeActivity::class.java))
+        }
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {

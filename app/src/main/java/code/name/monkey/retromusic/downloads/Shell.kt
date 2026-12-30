@@ -42,7 +42,8 @@ object Shell {
                     }
                 }
             }
-            main.post { onDone(result) }
+            // A newer command owns the screen now, so an older one stays quiet
+            main.post { if (process === started || process == null) onDone(result) }
         }
     }
 

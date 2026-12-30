@@ -22,7 +22,6 @@ import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.navigation.fragment.NavHostFragment
-import code.name.monkey.retromusic.views.ChipStrip
 import code.name.monkey.retromusic.views.CollapsibleEdgeNav
 import code.name.monkey.retromusic.views.TopAppBarLayout
 import com.google.android.material.appbar.AppBarLayout
@@ -33,6 +32,7 @@ import android.webkit.WebView
 import android.view.ViewGroup
 import android.view.ViewConfiguration
 import android.view.MotionEvent
+import android.view.Menu
 import android.view.MenuItem
 import android.graphics.Rect
 import android.view.View
@@ -41,6 +41,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.NavOptions
 import androidx.navigation.contains
 import androidx.navigation.ui.setupWithNavController
 import code.name.monkey.retromusic.R
@@ -116,6 +117,10 @@ class MainActivity : AbsCastActivity() {
         )
         navController.graph = navGraph
         navigationView.setupWithNavController(navController)
+        navigationView.setOnItemSelectedListener { item ->
+            openTab(item.itemId)
+            true
+        }
         // Scroll Fragment to top
         navigationView.setOnItemReselectedListener {
             currentFragment(R.id.fragment_container).apply {
@@ -135,7 +140,6 @@ class MainActivity : AbsCastActivity() {
                     if (PreferenceUtil.rememberLastTab) {
                         saveTab(destination.id)
                     }
-                    animateTabChange(destination.id)
                     // Show Bottom Navigation Bar
                     setBottomNavVisibility(visible = true, animate = true)
                 }
@@ -150,7 +154,6 @@ class MainActivity : AbsCastActivity() {
         }
     }
 
-    private var lastTabIndex = -1
     private var swipeStartX = 0f
     private var swipeStartY = 0f
     private var swipeAllowed = false
@@ -339,7 +342,7 @@ class MainActivity : AbsCastActivity() {
         }
     }
 
-    // Puts the menu button and the chip row on every tab screen as it is created
+    // Keeps the top of every tab screen clean: no menu button, title or chip row
     private fun decorateScreen(view: View) {
         val destination = findNavController(R.id.fragment_container).currentDestination?.id ?: return
         val isTab = tabIndex(destination) >= 0
@@ -352,23 +355,27 @@ class MainActivity : AbsCastActivity() {
             appBar.setBackgroundColor(Color.TRANSPARENT)
         }
         val toolbar = (appBar as? TopAppBarLayout)?.toolbar ?: view.findViewById<Toolbar>(R.id.toolbar)
-        if (toolbar != null) {
-            if (night) toolbar.setBackgroundColor(Color.TRANSPARENT)
-            if (isTab) {
-                toolbar.setNavigationIcon(R.drawable.ic_menu_edge)
-                toolbar.setNavigationContentDescription(R.string.side_menu)
-                toolbar.setNavigationOnClickListener { showSideMenu() }
+        if (night) toolbar?.setBackgroundColor(Color.TRANSPARENT)
+        if (isTab) {
+            (appBar as? TopAppBarLayout)?.title = ""
+            toolbar?.navigationIcon = null
+            view.findViewById<View>(R.id.appNameText)?.visibility = View.GONE
+        }
+    }
+
+    // On tab screens only search and cast stay in the top bar
+    override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        val result = super.onPrepareOptionsMenu(menu)
+        val destination = findNavController(R.id.fragment_container).currentDestination?.id
+        if (tabIndex(destination) >= 0) {
+            for (index in 0 until menu.size()) {
+                val item = menu.getItem(index)
+                if (item.itemId != R.id.action_search && item.itemId != R.id.action_cast) {
+                    item.isVisible = false
+                }
             }
         }
-        val strip = ChipStrip(this)
-        strip.setEntries(navEntries(), destination, ::openDestination)
-        appBar.addView(
-            strip,
-            AppBarLayout.LayoutParams(
-                AppBarLayout.LayoutParams.MATCH_PARENT,
-                AppBarLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
+        return result
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
@@ -383,30 +390,24 @@ class MainActivity : AbsCastActivity() {
         return super.onOptionsItemSelected(item)
     }
 
-    private fun animateTabChange(id: Int) {
-        val menu = navigationView.menu
-        val index = (0 until menu.size()).indexOfFirst { menu.getItem(it).itemId == id }
-        if (index < 0) return
-        val previous = lastTabIndex
-        lastTabIndex = index
-        if (previous < 0 || previous == index) return
-        val container = findViewById<View>(R.id.fragment_container)
-        var direction = if (index > previous) 1 else -1
-        if (container.layoutDirection == View.LAYOUT_DIRECTION_RTL) direction = -direction
-        container.animate().cancel()
-        container.translationX = direction * container.width * 0.10f
-        container.alpha = 0f
-        container.scaleX = 0.97f
-        container.scaleY = 0.97f
-        container.animate()
-            .translationX(0f)
-            .alpha(1f)
-            .scaleX(1f)
-            .scaleY(1f)
-            .setDuration(420L)
-            .setInterpolator(android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f))
-            .withLayer()
-            .start()
+    /** Switches tabs, sliding the old screen out and the new one in at the same time. */
+    private fun openTab(id: Int) {
+        val controller = findNavController(R.id.fragment_container)
+        val current = controller.currentDestination?.id
+        if (id == current) return
+        val from = tabIndex(current)
+        val rtl = window.decorView.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val forward = from < 0 || (tabIndex(id) > from) != rtl
+        val options = NavOptions.Builder()
+            .setLaunchSingleTop(true)
+            .setRestoreState(true)
+            .setPopUpTo(controller.graph.startDestinationId, inclusive = false, saveState = true)
+            .setEnterAnim(if (forward) R.anim.tab_enter_right else R.anim.tab_enter_left)
+            .setExitAnim(if (forward) R.anim.tab_exit_left else R.anim.tab_exit_right)
+            .setPopEnterAnim(R.anim.tab_enter_left)
+            .setPopExitAnim(R.anim.tab_exit_right)
+            .build()
+        controller.navigate(id, null, options)
     }
 
     private fun saveTab(id: Int) {

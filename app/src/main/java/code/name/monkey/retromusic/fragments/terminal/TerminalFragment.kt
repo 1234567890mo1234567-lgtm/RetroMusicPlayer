@@ -29,7 +29,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import com.google.android.material.transition.MaterialFadeThrough
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
 class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
@@ -43,8 +42,6 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        enterTransition = MaterialFadeThrough()
-        reenterTransition = MaterialFadeThrough()
         _binding = ActivityYtdlpTerminalBinding.bind(view)
         libraryViewModel.getFabMargin().observe(viewLifecycleOwner) { margin ->
             binding.bottomBar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
@@ -52,9 +49,13 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
             }
         }
 
+        binding.toolbar.isVisible = false
         binding.status.setText(R.string.ytdlp_terminal_ready)
         binding.runButton.setOnClickListener { runCommand() }
         binding.stopButton.setOnClickListener { stopCommand() }
+        binding.quickButton.setOnClickListener {
+            TerminalOutput.showQuick(requireContext()) { binding.commandInput.setText(it) }
+        }
         binding.historyButton.setOnClickListener {
             TerminalOutput.showHistory(requireContext()) { binding.commandInput.setText(it) }
         }
@@ -248,6 +249,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
     }
 
     override fun onDestroyView() {
+        Shell.stop()
         processId?.let(YoutubeDL.getInstance()::destroyProcessById)
         commandJob?.cancel()
         _binding = null

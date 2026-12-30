@@ -45,7 +45,6 @@ import code.name.monkey.retromusic.fragments.LibraryViewModel
 import com.bumptech.glide.Glide
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.transition.MaterialFadeThrough
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
 class BrowserFragment : Fragment(R.layout.fragment_browser) {
@@ -74,8 +73,6 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        enterTransition = MaterialFadeThrough()
-        reenterTransition = MaterialFadeThrough()
         _binding = FragmentBrowserBinding.bind(view)
 
         libraryViewModel.getFabMargin().observe(viewLifecycleOwner) { margin ->

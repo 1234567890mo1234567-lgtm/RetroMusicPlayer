@@ -653,4 +653,8 @@
     <string name="terminal_no_history">No commands yet</string>
     <string name="web_search_title">Search the web</string>
     <string name="web_search_hint">Words or address</string>
+    <string name="terminal_commands">Commands</string>
+    <string name="jump_rope">Jump rope (camera)</string>
+    <string name="jump_hint">Stand back until your body is in view</string>
+    <string name="jump_need_camera">Camera permission is needed to count jumps</string>
 </resources>

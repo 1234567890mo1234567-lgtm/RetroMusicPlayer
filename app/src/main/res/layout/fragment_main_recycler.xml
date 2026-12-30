@@ -11,7 +11,6 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
-        android:layoutAnimation="@anim/layout_animation_fall_down"
         android:overScrollMode="@integer/overScrollMode"
         android:paddingBottom="@dimen/mini_player_height"
         android:scrollbars="none"
@@ -47,13 +46,13 @@
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/emptyText"
+            android:visibility="gone"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
             android:text="@string/empty"
             android:textAppearance="@style/TextViewHeadline5"
-            android:textColor="?android:attr/textColorSecondary"
-            tools:visibility="visible" />
+            android:textColor="?android:attr/textColorSecondary" />
     </LinearLayout>
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton

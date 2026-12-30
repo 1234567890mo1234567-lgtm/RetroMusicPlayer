@@ -185,6 +185,12 @@ dependencies {
     implementation(libs.androidx.media3.ui)
     implementation(libs.youtubedl.android)
     implementation(libs.youtubedl.ffmpeg)
+
+    // Camera jump rope counter (pose detection runs on the device)
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("androidx.camera:camera-view:1.4.2")
+    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
 }
 
 fun getProperties(fileName: String): Properties? {

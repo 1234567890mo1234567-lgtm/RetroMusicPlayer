@@ -58,6 +58,28 @@ object TerminalOutput {
             .putString(KEY, JSONArray(items).toString()).apply()
     }
 
+    private val QUICK = listOf(
+        "Files · list" to "ls -la",
+        "Files · downloads folder" to "ls -la /sdcard/Download",
+        "Network · ping" to "ping -c 4 google.com",
+        "System · storage" to "df -h",
+        "System · memory" to "free -h",
+        "System · processes" to "ps -A",
+        "System · Android version" to "getprop ro.build.version.release",
+        "Logs · app log" to "logcat -d -t 100",
+        "Downloads · yt-dlp version" to "yt-dlp --version"
+    )
+
+    /** Fills the input only; nothing runs until Run is pressed. */
+    fun showQuick(context: Context, onPick: (String) -> Unit) {
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.terminal_commands)
+            .setItems(QUICK.map { "${it.first}\n${it.second}" }.toTypedArray()) { _, index ->
+                onPick(QUICK[index].second)
+            }
+            .show()
+    }
+
     /** Picking an entry only fills the input; the user still presses Run. */
     fun showHistory(context: Context, onPick: (String) -> Unit) {
         val items = history(context)

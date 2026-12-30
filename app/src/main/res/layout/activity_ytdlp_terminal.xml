@@ -37,6 +37,18 @@
         android:orientation="horizontal">
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/quickButton"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:padding="0dp"
+            android:maxLines="1"
+            android:textSize="13sp"
+            android:letterSpacing="0"
+            android:textColor="#B9C6FF"
+            android:text="@string/terminal_commands" />
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/historyButton"
             style="@style/Widget.MaterialComponents.Button.TextButton"
             android:layout_width="0dp"

@@ -50,7 +50,6 @@ import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
 import code.name.monkey.retromusic.interfaces.IScrollHelper
 import code.name.monkey.retromusic.model.Video
-import com.google.android.material.transition.MaterialFadeThrough
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrollHelper {
@@ -75,8 +74,6 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentVideosBinding.bind(view)
 
-        enterTransition = MaterialFadeThrough().addTarget(binding.recyclerView)
-        reenterTransition = MaterialFadeThrough().addTarget(binding.recyclerView)
 
         mainActivity.setSupportActionBar(binding.appBarLayout.toolbar)
         binding.appBarLayout.title = getString(R.string.videos)
