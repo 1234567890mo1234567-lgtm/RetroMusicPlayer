@@ -80,6 +80,7 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
 
         mainActivity.setSupportActionBar(binding.appBarLayout.toolbar)
         binding.appBarLayout.title = getString(R.string.videos)
+        binding.appBarLayout.toolbar.setBackgroundResource(R.drawable.bg_glass_card)
         binding.appBarLayout.toolbar.setNavigationOnClickListener {
             findNavController().navigate(R.id.action_search, null, navOptions)
         }

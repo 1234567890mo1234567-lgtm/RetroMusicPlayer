@@ -15,4 +15,20 @@
     <string name="run_all_songs">All songs (shuffle)</string>
     <string name="run_no_songs">No songs there</string>
     <string name="run_exit">Stop this run?</string>
+    <string name="run_alarm">Check-in alarm</string>
+    <string name="run_alarm_off">Off</string>
+    <string name="run_next_alarm">Next alarm in %s</string>
+    <string name="run_target">Target %s</string>
+    <string name="run_custom">Custom</string>
+    <string name="run_steps">%1$d / %2$d steps</string>
+    <string name="run_steps_percent">%d%% of the goal. Keep moving!</string>
+    <string name="run_steps_off">Step counting is not available</string>
+    <string name="run_pace">Pace /km (≈)</string>
+    <string name="run_calories">Calories (≈)</string>
+    <string name="run_distance">Distance km (≈)</string>
+    <string name="run_cadence">Steps per minute</string>
+    <string name="run_hello">Ready, Captain? 🏃⚡</string>
+    <string name="run_cheer1">Keep pushing, Captain! 🔥</string>
+    <string name="run_cheer2">Your pace is great! ⚡</string>
+    <string name="run_cheer3">One more step, one more win 🏆</string>
 </resources>

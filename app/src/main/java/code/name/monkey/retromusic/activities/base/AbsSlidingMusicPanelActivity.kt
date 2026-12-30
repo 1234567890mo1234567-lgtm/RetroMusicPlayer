@@ -228,7 +228,6 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
         updateColor()
         if (!PreferenceUtil.materialYou) {
             binding.slidingPanel.backgroundTintList = ColorStateList.valueOf(darkAccentColor())
-            navigationView.backgroundTintList = ColorStateList.valueOf(darkAccentColor())
         }
 
         navigationBarColor = surfaceColor()
@@ -493,6 +492,15 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
         animate: Boolean = false,
         hideBottomSheet: Boolean = MusicPlayerRemote.playingQueue.isEmpty(),
     ) {
+        // Keep the content clear of the floating side rail
+        if (!isLandscape) {
+            val railSpace = if (visible && !isInOneTabMode) {
+                (64 * resources.displayMetrics.density).toInt()
+            } else {
+                0
+            }
+            findViewById<View>(R.id.fragment_container).setPaddingRelative(railSpace, 0, 0, 0)
+        }
         if (isInOneTabMode) {
             hideBottomSheet(
                 hide = hideBottomSheet,

@@ -42,14 +42,18 @@
 
     </FrameLayout>
 
-    <code.name.monkey.retromusic.views.TintedBottomNavigationView
+    <code.name.monkey.retromusic.views.TintedNavigationRailView
         android:id="@+id/navigationView"
-        style="@style/Widget.Material3.BottomNavigationView"
-        android:layout_width="match_parent"
+        style="@style/Widget.Material3.NavigationRailView"
+        android:layout_width="56dp"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:minHeight="@dimen/bottom_nav_height"
+        android:layout_gravity="start|center_vertical"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_glass_card"
+        android:minWidth="56dp"
+        android:paddingVertical="8dp"
         app:itemHorizontalTranslationEnabled="false"
+        app:itemMinHeight="56dp"
         app:menu="@menu/bottom_navigation_main"
-        tools:viewBindingType="com.google.android.material.navigation.NavigationBarView"/>
+        tools:viewBindingType="com.google.android.material.navigation.NavigationBarView" />
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

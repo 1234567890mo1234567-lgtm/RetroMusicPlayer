@@ -6,6 +6,19 @@
  */
 package code.name.monkey.retromusic.activities
 
+import code.name.monkey.retromusic.extensions.setDrifting
+import code.name.monkey.retromusic.extensions.popIn
+import androidx.core.content.ContextCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import android.widget.SeekBar
+import android.widget.NumberPicker
+import android.os.Build
+import android.hardware.SensorManager
+import android.hardware.SensorEventListener
+import android.hardware.SensorEvent
+import android.hardware.Sensor
+import android.content.pm.PackageManager
+import android.Manifest
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Bundle
@@ -37,7 +50,7 @@ import kotlinx.coroutines.withContext
 import org.koin.android.ext.android.inject
 
 /** A running timer with interval cues and music controls. */
-class RunActivity : AbsMusicServiceActivity() {
+class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
 
     /** Zero [totalMinutes] means no time limit. Zero [runMinutes] means no intervals. */
     private data class Mode(
@@ -46,7 +59,7 @@ class RunActivity : AbsMusicServiceActivity() {
         val walkMinutes: Int = 0
     )
 
-    private val modes = listOf(
+    private var modes = listOf(
         Mode(),
         Mode(totalMinutes = 20),
         Mode(totalMinutes = 30),
@@ -54,6 +67,24 @@ class RunActivity : AbsMusicServiceActivity() {
         Mode(runMinutes = 1, walkMinutes = 1),
         Mode(runMinutes = 3, walkMinutes = 2)
     )
+
+    private val alarmChoices = listOf(0, 5, 10, 15)
+    private val stepGoals = listOf(2000, 5000, 10000)
+    private var alarmMinutes = 0
+    private var alarmsFired = 0L
+    private var customMinutes = 0
+    private var stepGoal = 5000
+    private var stepsBefore = 0
+    private var steps = 0
+    private var sensorBase = -1f
+    private var lastCheer = -1L
+    private val sensorManager by lazy { getSystemService(SENSOR_SERVICE) as SensorManager }
+    private val stepSensor by lazy { sensorManager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) }
+    private val stepPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            if (running) listenForSteps()
+            updateSteps()
+        }
 
     private lateinit var binding: ActivityRunBinding
     private val repository: Repository by inject()
@@ -79,10 +110,26 @@ class RunActivity : AbsMusicServiceActivity() {
         savedInstanceState?.let {
             modeIndex = it.getInt(KEY_MODE)
             elapsedBefore = it.getLong(KEY_ELAPSED)
+            alarmMinutes = it.getInt(KEY_ALARM)
+            customMinutes = it.getInt(KEY_CUSTOM)
+            stepGoal = it.getInt(KEY_GOAL)
+            stepsBefore = it.getInt(KEY_STEPS)
+            steps = stepsBefore
+            if (alarmMinutes > 0) alarmsFired = elapsedBefore / (alarmMinutes * MINUTE)
         }
 
         binding.toolbar.setNavigationOnClickListener { onBackPressedDispatcher.onBackPressed() }
         setupModes()
+        setupAlarms()
+        setupSeekBar()
+        binding.stepsCard.setOnClickListener {
+            stepGoal = stepGoals[(stepGoals.indexOf(stepGoal) + 1) % stepGoals.size]
+            updateSteps()
+        }
+        binding.greeting.setText(R.string.run_hello)
+        binding.greeting.popIn(150L)
+        binding.ring.popIn()
+        binding.glassBackground.setDrifting(true)
         binding.startButton.setOnClickListener { if (running) pause() else start() }
         binding.resetButton.setOnClickListener { reset() }
         binding.previousButton.setOnClickListener { MusicPlayerRemote.playPreviousSong() }
@@ -110,12 +157,13 @@ class RunActivity : AbsMusicServiceActivity() {
             }
         })
         update()
+        updateSteps()
         updateMusic()
     }
 
     private fun setupModes() {
         modes.forEachIndexed { index, mode ->
-            val chip = Chip(this).apply {
+            val chip = Chip(binding.modes.context).apply {
                 id = index + 1
                 isCheckable = true
                 text = when {
@@ -128,13 +176,147 @@ class RunActivity : AbsMusicServiceActivity() {
             }
             binding.modes.addView(chip)
         }
-        binding.modes.check(modeIndex + 1)
+        val custom = Chip(binding.modes.context).apply {
+            id = CUSTOM_CHIP
+            text = if (customMinutes > 0) {
+                getString(R.string.run_minutes, customMinutes)
+            } else {
+                getString(R.string.run_custom)
+            }
+            setOnClickListener { pickCustomTime() }
+        }
+        custom.isCheckable = true
+        binding.modes.addView(custom)
+        if (customMinutes > 0) modes = modes + Mode(totalMinutes = customMinutes)
+        binding.modes.check(if (modeIndex >= BASE_MODES) CUSTOM_CHIP else modeIndex + 1)
         binding.modes.setOnCheckedStateChangeListener { _, ids ->
-            val selected = (ids.firstOrNull() ?: return@setOnCheckedStateChangeListener) - 1
+            val chip = ids.firstOrNull() ?: return@setOnCheckedStateChangeListener
+            if (chip == CUSTOM_CHIP) return@setOnCheckedStateChangeListener
+            val selected = chip - 1
             if (selected != modeIndex) {
                 modeIndex = selected
                 reset()
             }
+        }
+    }
+
+    private fun pickCustomTime() {
+        val picker = NumberPicker(this).apply {
+            minValue = 1
+            maxValue = 180
+            value = if (customMinutes > 0) customMinutes else 25
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.run_custom)
+            .setView(picker)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                picker.clearFocus()
+                customMinutes = picker.value
+                modes = modes.take(BASE_MODES) + Mode(totalMinutes = customMinutes)
+                modeIndex = BASE_MODES
+                binding.modes.findViewById<Chip>(CUSTOM_CHIP).text =
+                    getString(R.string.run_minutes, customMinutes)
+                reset()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .setOnDismissListener {
+                // Keep the highlighted chip in step with the mode in use
+                binding.modes.check(if (modeIndex >= BASE_MODES) CUSTOM_CHIP else modeIndex + 1)
+            }
+            .show()
+    }
+
+    private fun setupAlarms() {
+        alarmChoices.forEachIndexed { index, minutes ->
+            binding.alarms.addView(Chip(binding.alarms.context).apply {
+                id = ALARM_CHIP + index
+                isCheckable = true
+                text = if (minutes == 0) {
+                    getString(R.string.run_alarm_off)
+                } else {
+                    getString(R.string.run_minutes, minutes)
+                }
+            })
+        }
+        binding.alarms.check(ALARM_CHIP + alarmChoices.indexOf(alarmMinutes).coerceAtLeast(0))
+        binding.alarms.setOnCheckedStateChangeListener { _, ids ->
+            val chip = ids.firstOrNull() ?: return@setOnCheckedStateChangeListener
+            alarmMinutes = alarmChoices[chip - ALARM_CHIP]
+            alarmsFired = if (alarmMinutes > 0) elapsed() / (alarmMinutes * MINUTE) else 0L
+            update()
+        }
+    }
+
+    private fun setupSeekBar() {
+        binding.seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (fromUser) MusicPlayerRemote.seekTo(progress)
+            }
+
+            override fun onStartTrackingTouch(bar: SeekBar) = Unit
+
+            override fun onStopTrackingTouch(bar: SeekBar) = Unit
+        })
+    }
+
+    private fun hasStepPermission() = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACTIVITY_RECOGNITION) ==
+        PackageManager.PERMISSION_GRANTED
+
+    private fun listenForSteps() {
+        val sensor = stepSensor ?: return
+        if (!hasStepPermission()) return
+        sensorBase = -1f
+        sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+    }
+
+    override fun onSensorChanged(event: SensorEvent) {
+        if (!running) return
+        // The sensor counts since boot, so only the difference matters
+        val total = event.values[0]
+        if (sensorBase < 0f) sensorBase = total
+        steps = stepsBefore + (total - sensorBase).toInt()
+        updateSteps()
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+
+    private fun updateSteps() {
+        val available = stepSensor != null && hasStepPermission()
+        val percent = steps * 100 / stepGoal
+        binding.steps.text = getString(R.string.run_steps, steps, stepGoal)
+        binding.stepsProgress.setProgressCompat(percent.coerceAtMost(100), true)
+        binding.stepsGoal.text = if (available) {
+            getString(R.string.run_steps_percent, percent)
+        } else {
+            getString(R.string.run_steps_off)
+        }
+        binding.ring.stepProgress = steps / stepGoal.toFloat()
+
+        // Estimates for an average adult: 0.78 m per step and 70 kg body weight
+        val km = steps * 0.00078
+        val time = elapsed()
+        binding.distance.text = String.format(Locale.US, "%.2f", km)
+        binding.calories.text = (km * 70).toInt().toString()
+        binding.pace.text = if (km >= 0.05) {
+            format((time / 1000 / km).toLong())
+        } else {
+            "--:--"
+        }
+        binding.cadence.text = if (time >= 10_000L) (steps * MINUTE / time).toString() else "--"
+    }
+
+    private fun format(seconds: Long): String = if (seconds >= 3600) {
+        String.format(Locale.US, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    } else {
+        String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
+    }
+
+    private fun updateSeek() {
+        val duration = MusicPlayerRemote.songDurationMillis
+        if (duration > 0 && !binding.seek.isPressed) {
+            binding.seek.max = duration
+            binding.seek.progress = MusicPlayerRemote.songProgressMillis
         }
     }
 
@@ -148,6 +330,12 @@ class RunActivity : AbsMusicServiceActivity() {
         running = true
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         MusicPlayerRemote.resumePlaying()
+        if (!hasStepPermission()) {
+            stepPermission.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+        }
+        listenForSteps()
+        binding.ring.setPulsing(true)
+        lastCheer = -1L
         handler.post(tick)
     }
 
@@ -160,6 +348,9 @@ class RunActivity : AbsMusicServiceActivity() {
     private fun stopClock() {
         elapsedBefore = elapsed()
         running = false
+        stepsBefore = steps
+        sensorManager.unregisterListener(this)
+        binding.ring.setPulsing(false)
         handler.removeCallbacks(tick)
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
     }
@@ -168,7 +359,12 @@ class RunActivity : AbsMusicServiceActivity() {
         stopClock()
         elapsedBefore = 0L
         walking = false
+        alarmsFired = 0L
+        steps = 0
+        stepsBefore = 0
+        binding.greeting.setText(R.string.run_hello)
         update()
+        updateSteps()
     }
 
     private fun update() {
@@ -197,9 +393,46 @@ class RunActivity : AbsMusicServiceActivity() {
         // Countdowns round up so that 00:00 only shows when time is really over
         val countsDown = total > 0 || mode.runMinutes > 0
         val seconds = (time + if (countsDown) 999L else 0L) / 1000L
-        binding.timer.text = String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
+        binding.timer.text = format(seconds)
         binding.phase.text = phase
         binding.startButton.setText(if (running) R.string.run_pause else R.string.run_start)
+        binding.target.text = if (total > 0) {
+            getString(R.string.run_target, format(total / 1000))
+        } else {
+            ""
+        }
+        // Without a target the ring goes round once a minute
+        binding.ring.timeProgress = if (total > 0) {
+            elapsed() / total.toFloat()
+        } else {
+            (elapsed() % MINUTE) / MINUTE.toFloat()
+        }
+
+        if (alarmMinutes > 0) {
+            val every = alarmMinutes * MINUTE
+            val count = elapsed() / every
+            if (running && count > alarmsFired) {
+                alarmsFired = count
+                cue()
+                binding.timer.popIn()
+            }
+            binding.nextAlarm.text =
+                getString(R.string.run_next_alarm, format((every - elapsed() % every) / 1000))
+        } else {
+            binding.nextAlarm.text = ""
+        }
+
+        if (running) {
+            // A new cheer every 30 seconds
+            val cheer = elapsed() / 30_000L
+            if (cheer != lastCheer) {
+                lastCheer = cheer
+                binding.greeting.setText(CHEERS[(cheer % CHEERS.size).toInt()])
+                binding.greeting.popIn()
+            }
+            updateSteps()
+            updateSeek()
+        }
     }
 
     private fun cue() {
@@ -242,6 +475,8 @@ class RunActivity : AbsMusicServiceActivity() {
     private fun updateMusic() {
         val song = MusicPlayerRemote.currentSong
         binding.songTitle.text = song.title
+        binding.songArtist.text = song.artistName
+        updateSeek()
         binding.playButton.setImageResource(
             if (MusicPlayerRemote.isPlaying) R.drawable.ic_pause else R.drawable.ic_play_arrow
         )
@@ -273,10 +508,15 @@ class RunActivity : AbsMusicServiceActivity() {
         super.onSaveInstanceState(outState)
         outState.putInt(KEY_MODE, modeIndex)
         outState.putLong(KEY_ELAPSED, elapsed())
+        outState.putInt(KEY_ALARM, alarmMinutes)
+        outState.putInt(KEY_CUSTOM, customMinutes)
+        outState.putInt(KEY_GOAL, stepGoal)
+        outState.putInt(KEY_STEPS, steps)
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        sensorManager.unregisterListener(this)
         super.onDestroy()
     }
 
@@ -284,5 +524,13 @@ class RunActivity : AbsMusicServiceActivity() {
         private const val MINUTE = 60_000L
         private const val KEY_MODE = "run_mode"
         private const val KEY_ELAPSED = "run_elapsed"
+        private const val KEY_ALARM = "run_alarm"
+        private const val KEY_CUSTOM = "run_custom"
+        private const val KEY_GOAL = "run_goal"
+        private const val KEY_STEPS = "run_steps"
+        private const val BASE_MODES = 6
+        private const val CUSTOM_CHIP = 100
+        private const val ALARM_CHIP = 200
+        private val CHEERS = intArrayOf(R.string.run_cheer1, R.string.run_cheer2, R.string.run_cheer3)
     }
 }

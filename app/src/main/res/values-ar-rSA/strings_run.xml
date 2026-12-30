@@ -15,4 +15,20 @@
     <string name="run_all_songs">كل الأغاني (عشوائي)</string>
     <string name="run_no_songs">مفيش أغاني هنا</string>
     <string name="run_exit">توقف الجرية دي؟</string>
+    <string name="run_alarm">تنبيه كل فترة</string>
+    <string name="run_alarm_off">من غير</string>
+    <string name="run_next_alarm">التنبيه الجاي بعد %s</string>
+    <string name="run_target">الهدف %s</string>
+    <string name="run_custom">وقت تاني</string>
+    <string name="run_steps">%1$d / %2$d خطوة</string>
+    <string name="run_steps_percent">حققت %d%% من الهدف، كمل!</string>
+    <string name="run_steps_off">عداد الخطوات مش متاح</string>
+    <string name="run_pace">السرعة /كم (تقريبي)</string>
+    <string name="run_calories">السعرات (تقريبي)</string>
+    <string name="run_distance">المسافة كم (تقريبي)</string>
+    <string name="run_cadence">خطوة في الدقيقة</string>
+    <string name="run_hello">جاهز يا كابتن؟ 🏃⚡</string>
+    <string name="run_cheer1">عاش يا كابتن، كمل! 🔥</string>
+    <string name="run_cheer2">إيقاعك ممتاز! ⚡</string>
+    <string name="run_cheer3">كل خطوة مكسب 🏆</string>
 </resources>

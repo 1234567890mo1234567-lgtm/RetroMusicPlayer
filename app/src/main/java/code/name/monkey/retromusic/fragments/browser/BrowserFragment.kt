@@ -124,7 +124,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
 
     private fun openSite(url: String) {
         // Going back to the same site keeps the page where it was left
-        if (url != openSiteUrlHidden) {
+        if (url != openSiteUrlHidden || binding.webView.url == null) {
             binding.webView.loadUrl(url)
         }
         openSiteUrl = url
@@ -144,6 +144,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
     private fun showBrowser(show: Boolean) {
         binding.browser.isVisible = show
         binding.launcher.isVisible = !show
+        (activity as? MainActivity)?.setBottomNavVisibility(!show)
     }
 
     @SuppressLint("SetJavaScriptEnabled")

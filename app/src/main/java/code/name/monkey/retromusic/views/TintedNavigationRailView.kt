@@ -14,6 +14,8 @@
 
 package code.name.monkey.retromusic.views
 
+import com.google.android.material.navigation.NavigationBarView
+import android.content.res.Configuration
 import android.content.Context
 import android.content.res.ColorStateList
 import android.util.AttributeSet
@@ -32,7 +34,13 @@ class TintedNavigationRailView @JvmOverloads constructor(
 
     init {
         if (!isInEditMode) {
-            labelVisibilityMode = PreferenceUtil.tabTitleMode
+            // The floating portrait rail is narrow, so it shows icons only
+            labelVisibilityMode =
+                if (resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
+                    NavigationBarView.LABEL_VISIBILITY_UNLABELED
+                } else {
+                    PreferenceUtil.tabTitleMode
+                }
 
             if (!PreferenceUtil.materialYou) {
                 val iconColor = ATHUtil.resolveColor(context, android.R.attr.colorControlNormal)
