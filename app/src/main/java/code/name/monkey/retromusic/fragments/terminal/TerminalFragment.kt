@@ -50,6 +50,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
         }
 
         binding.toolbar.isVisible = false
+        binding.output.text = TerminalOutput.colorize(output)
         binding.status.setText(R.string.ytdlp_terminal_ready)
         binding.runButton.setOnClickListener { runCommand() }
         binding.stopButton.setOnClickListener { stopCommand() }

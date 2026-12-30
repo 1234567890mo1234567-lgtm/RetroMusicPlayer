@@ -115,6 +115,7 @@ class DownloadQueueService : Service() {
                             statusText = completionStatus
                         )
                     }
+                    notifyCompleted(item.id)
                 } catch (error: Exception) {
                     val current = DownloadQueueStore.get(item.id)
                     if (current?.status == DownloadStatus.DOWNLOADING) {
@@ -228,6 +229,25 @@ class DownloadQueueService : Service() {
         }
     }
 
+    private fun notifyCompleted(id: String) {
+        val item = DownloadQueueStore.get(id) ?: return
+        if (item.status != DownloadStatus.COMPLETED) return
+        val openQueue = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, DownloadQueueActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_download)
+            .setContentTitle(getString(R.string.download_status_completed))
+            .setContentText(item.title.ifBlank { item.url })
+            .setContentIntent(openQueue)
+            .setAutoCancel(true)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(id, COMPLETED_ID, notification)
+    }
+
     private fun updateNotification() {
         val notificationManager = getSystemService(NotificationManager::class.java)
         notificationManager.notify(NOTIFICATION_ID, buildNotification())
@@ -301,5 +321,6 @@ class DownloadQueueService : Service() {
         private const val PROCESS_PREFIX = "retro-plus-download-"
         private const val CHANNEL_ID = "retro_plus_downloads"
         private const val NOTIFICATION_ID = 8042
+        private const val COMPLETED_ID = 8043
     }
 }
