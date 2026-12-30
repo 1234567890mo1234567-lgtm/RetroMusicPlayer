@@ -1,0 +1,1269 @@
+diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/DownloadQueueActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/DownloadQueueActivity.kt
+index 3f0def18a..03ba953da 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/activities/DownloadQueueActivity.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/activities/DownloadQueueActivity.kt
+@@ -1,69 +1,19 @@
+-/*
+- * Copyright (c) 2026 Retro Plus contributors.
+- * Based on Retro Music Player (GPL-3.0).
+- *
+- * Licensed under the GNU General Public License v3
+- */
+ package code.name.monkey.retromusic.activities
+ 
+-import android.content.Intent
+ import android.os.Bundle
+-import android.view.View
+ import androidx.appcompat.app.AppCompatActivity
+-import androidx.lifecycle.Lifecycle
+-import androidx.lifecycle.lifecycleScope
+-import androidx.lifecycle.repeatOnLifecycle
+-import androidx.recyclerview.widget.LinearLayoutManager
+-import code.name.monkey.retromusic.R
+-import code.name.monkey.retromusic.adapter.downloads.DownloadQueueAdapter
+ import code.name.monkey.retromusic.databinding.ActivityDownloadQueueBinding
+-import code.name.monkey.retromusic.downloads.DownloadQueueService
+-import code.name.monkey.retromusic.downloads.DownloadQueueStore
+-import code.name.monkey.retromusic.downloads.DownloadStatus
+-import kotlinx.coroutines.launch
++import code.name.monkey.retromusic.downloads.DownloadsScreen
+ 
+ class DownloadQueueActivity : AppCompatActivity() {
+ 
+-    private lateinit var binding: ActivityDownloadQueueBinding
+-
+     override fun onCreate(savedInstanceState: Bundle?) {
+         super.onCreate(savedInstanceState)
+-        binding = ActivityDownloadQueueBinding.inflate(layoutInflater)
++        val binding = ActivityDownloadQueueBinding.inflate(layoutInflater)
+         setContentView(binding.root)
+-
+         setSupportActionBar(binding.toolbar)
+         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+         binding.toolbar.setNavigationOnClickListener { finish() }
+-
+-        DownloadQueueStore.initialize(this)
+-        val adapter = DownloadQueueAdapter(
+-            onPause = { sendAction(DownloadQueueService.ACTION_PAUSE, it.id) },
+-            onResume = { sendAction(DownloadQueueService.ACTION_RESUME, it.id) },
+-            onRetry = { sendAction(DownloadQueueService.ACTION_RETRY, it.id) },
+-            onCancel = { sendAction(DownloadQueueService.ACTION_CANCEL, it.id) }
+-        )
+-        binding.downloadList.layoutManager = LinearLayoutManager(this)
+-        binding.downloadList.adapter = adapter
+-
+-        lifecycleScope.launch {
+-            repeatOnLifecycle(Lifecycle.State.STARTED) {
+-                DownloadQueueStore.items.collect { items ->
+-                    adapter.submitList(items)
+-                    binding.empty.visibility =
+-                        if (items.isEmpty()) View.VISIBLE else View.GONE
+-                }
+-            }
+-        }
+-        if (DownloadQueueStore.all().any { it.status == DownloadStatus.QUEUED }) {
+-            sendAction(DownloadQueueService.ACTION_PROCESS)
+-        }
+-    }
+-
+-    private fun sendAction(action: String, id: String? = null) {
+-        val intent = Intent(this, DownloadQueueService::class.java).apply {
+-            this.action = action
+-            if (id != null) putExtra(DownloadQueueService.EXTRA_ID, id)
+-        }
+-        androidx.core.content.ContextCompat.startForegroundService(this, intent)
++        DownloadsScreen(this, binding, this).bind()
+     }
+ }
+diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/MainActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/MainActivity.kt
+index 8c08db581..c25667685 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/activities/MainActivity.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/activities/MainActivity.kt
+@@ -131,7 +131,7 @@ class MainActivity : AbsCastActivity() {
+                 currentFragment(R.id.fragment_container)?.enterTransition = null
+             }
+             when (destination.id) {
+-                R.id.action_home, R.id.action_song, R.id.action_album, R.id.action_artist, R.id.action_folder, R.id.action_playlist, R.id.action_genre, R.id.action_video, R.id.action_terminal, R.id.action_web, R.id.action_search -> {
++                R.id.action_home, R.id.action_song, R.id.action_album, R.id.action_artist, R.id.action_folder, R.id.action_playlist, R.id.action_genre, R.id.action_video, R.id.action_terminal, R.id.action_web, R.id.action_downloads, R.id.action_search -> {
+                     // Save the last tab
+                     if (PreferenceUtil.rememberLastTab) {
+                         saveTab(destination.id)
+diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/RunActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/RunActivity.kt
+index b7c5725d0..b54bc9938 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/activities/RunActivity.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/activities/RunActivity.kt
+@@ -131,7 +131,7 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
+         binding.ring.popIn()
+         binding.glassBackground.setDrifting(true)
+         binding.startButton.setOnClickListener { if (running) pause() else start() }
+-        binding.resetButton.setOnClickListener { reset() }
++        binding.resetButton.setOnClickListener { showSummary() }
+         binding.previousButton.setOnClickListener { MusicPlayerRemote.playPreviousSong() }
+         binding.nextButton.setOnClickListener { MusicPlayerRemote.playNextSong() }
+         binding.playButton.setOnClickListener {
+@@ -355,6 +355,32 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
+         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+     }
+ 
++    /** Shown when a run is reset; distance stays an estimate from the step count. */
++    private fun showSummary() {
++        if (elapsed() == 0L) {
++            reset()
++            return
++        }
++        if (running) pause()
++        val summary = getString(
++            R.string.run_summary_text,
++            format(elapsed() / 1000), steps,
++            binding.distance.text, binding.pace.text
++        )
++        MaterialAlertDialogBuilder(this)
++            .setTitle(R.string.run_summary)
++            .setMessage(summary)
++            .setPositiveButton(R.string.run_reset) { _, _ -> reset() }
++            .setNegativeButton(android.R.string.cancel, null)
++            .setNeutralButton(R.string.run_share) { _, _ ->
++                val send = android.content.Intent(android.content.Intent.ACTION_SEND)
++                    .setType("text/plain")
++                    .putExtra(android.content.Intent.EXTRA_TEXT, summary)
++                startActivity(android.content.Intent.createChooser(send, null))
++            }
++            .show()
++    }
++
+     private fun reset() {
+         stopClock()
+         elapsedBefore = 0L
+diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt
+index 9d01bcde7..f82b49fa1 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt
+@@ -14,6 +14,7 @@ import androidx.lifecycle.lifecycleScope
+ import code.name.monkey.retromusic.R
+ import code.name.monkey.retromusic.databinding.ActivityYtdlpTerminalBinding
+ import code.name.monkey.retromusic.downloads.DownloadOutputPublisher
++import code.name.monkey.retromusic.downloads.TerminalOutput
+ import com.yausername.ffmpeg.FFmpeg
+ import com.yausername.youtubedl_android.YoutubeDL
+ import com.yausername.youtubedl_android.YoutubeDLRequest
+@@ -44,6 +45,17 @@ class YtDlpTerminalActivity : AppCompatActivity() {
+         binding.status.setText(R.string.ytdlp_terminal_ready)
+         binding.runButton.setOnClickListener { runCommand() }
+         binding.stopButton.setOnClickListener { stopCommand() }
++        binding.historyButton.setOnClickListener {
++            TerminalOutput.showHistory(this) { binding.commandInput.setText(it) }
++        }
++        binding.copyButton.setOnClickListener { TerminalOutput.copy(this, output) }
++        binding.clearButton.setOnClickListener {
++            output.clear()
++            binding.output.text = ""
++        }
++        binding.queueButton.setOnClickListener {
++            TerminalOutput.openInDownloads(this, binding.commandInput.text ?: "")
++        }
+     }
+ 
+     private fun runCommand() {
+@@ -70,6 +82,7 @@ class YtDlpTerminalActivity : AppCompatActivity() {
+             return
+         }
+ 
++        TerminalOutput.remember(this, binding.commandInput.text.toString().trim())
+         output.clear()
+         binding.output.text = ""
+         binding.progress.isVisible = true
+@@ -152,8 +165,11 @@ class YtDlpTerminalActivity : AppCompatActivity() {
+         if (output.length > MAX_OUTPUT_LENGTH) {
+             output.delete(0, output.length - MAX_OUTPUT_LENGTH)
+         }
+-        binding.output.text = output.toString()
+-        binding.outputScroll.post { binding.outputScroll.fullScroll(View.FOCUS_DOWN) }
++        val atBottom = !binding.outputScroll.canScrollVertically(1)
++        binding.output.text = TerminalOutput.colorize(output)
++        if (atBottom) {
++            binding.outputScroll.post { binding.outputScroll.fullScroll(View.FOCUS_DOWN) }
++        }
+     }
+ 
+     private fun tokenize(command: String): List<String> {
+diff --git a/app/src/main/java/code/name/monkey/retromusic/adapter/downloads/DownloadQueueAdapter.kt b/app/src/main/java/code/name/monkey/retromusic/adapter/downloads/DownloadQueueAdapter.kt
+index 39a30eb24..3b3d2c123 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/adapter/downloads/DownloadQueueAdapter.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/adapter/downloads/DownloadQueueAdapter.kt
+@@ -15,6 +15,7 @@ import androidx.core.view.isVisible
+ import code.name.monkey.retromusic.R
+ import code.name.monkey.retromusic.databinding.ItemDownloadBinding
+ import code.name.monkey.retromusic.downloads.DownloadItem
++import code.name.monkey.retromusic.downloads.DownloadQueueStore
+ import code.name.monkey.retromusic.downloads.DownloadStatus
+ 
+ class DownloadQueueAdapter(
+@@ -37,17 +38,35 @@ class DownloadQueueAdapter(
+     ) : RecyclerView.ViewHolder(binding.root) {
+         fun bind(item: DownloadItem) {
+             val context = binding.root.context
+-            binding.title.text = item.url
++            val host = android.net.Uri.parse(item.url).host.orEmpty().removePrefix("www.")
++            val source = if (isTelegram(item.url)) "Telegram" else host
++            binding.title.text = item.title.ifBlank { item.url }
++            binding.source.text = (if (item.isAudio) "🎵  " else "🎬  ") + source
++            val color = android.graphics.Color.parseColor(
++                when (item.status) {
++                    DownloadStatus.COMPLETED -> "#22E38A"
++                    DownloadStatus.PAUSED -> "#FF9A1F"
++                    DownloadStatus.FAILED, DownloadStatus.CANCELLED -> "#FF6B7A"
++                    else -> "#4C7DFF"
++                }
++            )
++            binding.badge.setTextColor(color)
++            binding.progress.setIndicatorColor(color)
++            binding.badge.text = "${context.getString(filterLabel(item.status))}  ${item.progress}%"
++            binding.copyButton.setOnClickListener {
++                context.getSystemService(android.content.ClipboardManager::class.java)
++                    .setPrimaryClip(android.content.ClipData.newPlainText("url", item.url))
++            }
++            binding.root.setOnClickListener { showDetails(item) }
+             binding.progress.progress = item.progress
+-            binding.progress.visibility =
+-                if (item.status == DownloadStatus.DOWNLOADING) android.view.View.VISIBLE
+-                else android.view.View.GONE
+             binding.status.text = when (item.status) {
+                 DownloadStatus.QUEUED -> context.getString(R.string.download_status_queued)
+-                DownloadStatus.DOWNLOADING -> item.statusText.ifBlank {
++                DownloadStatus.DOWNLOADING -> details(item.statusText).ifBlank {
+                     context.getString(R.string.download_status_downloading, item.progress)
+                 }
+-                DownloadStatus.PAUSED -> context.getString(R.string.download_status_paused)
++                DownloadStatus.PAUSED -> item.statusText.ifBlank {
++                    context.getString(R.string.download_status_paused)
++                }
+                 DownloadStatus.COMPLETED -> context.getString(R.string.download_status_completed)
+                 DownloadStatus.FAILED -> context.getString(
+                     R.string.download_status_failed_label,
+@@ -56,10 +75,6 @@ class DownloadQueueAdapter(
+                 DownloadStatus.CANCELLED -> context.getString(R.string.download_status_cancelled_label)
+             }
+ 
+-            val isTerminal = item.status == DownloadStatus.COMPLETED ||
+-                item.status == DownloadStatus.CANCELLED
+-            binding.cancelButton.visibility =
+-                if (isTerminal) android.view.View.GONE else android.view.View.VISIBLE
+             when (item.status) {
+                 DownloadStatus.DOWNLOADING -> {
+                     binding.actionButton.setText(R.string.download_pause)
+@@ -86,11 +101,67 @@ class DownloadQueueAdapter(
+                     binding.actionButton.setOnClickListener(null)
+                 }
+             }
+-            binding.cancelButton.setOnClickListener { onCancel(item) }
++            val finished = item.status == DownloadStatus.COMPLETED ||
++                item.status == DownloadStatus.CANCELLED
++            binding.cancelButton.setText(
++                if (finished) R.string.download_remove_history else R.string.download_cancel
++            )
++            binding.cancelButton.setOnClickListener {
++                if (finished) DownloadQueueStore.remove(item.id) else onCancel(item)
++            }
+         }
+     }
+ 
++    private fun RecyclerView.ViewHolder.showDetails(item: DownloadItem) {
++        val context = itemView.context
++        val dialog = com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
++            .setTitle(R.string.download_details)
++            .setMessage("${item.url}\n\n${item.status}  ${item.progress}%\n${item.statusText}")
++            .setPositiveButton(R.string.download_copy_link) { _, _ ->
++                context.getSystemService(android.content.ClipboardManager::class.java)
++                    .setPrimaryClip(android.content.ClipData.newPlainText("url", item.url))
++            }
++        if (item.status != DownloadStatus.DOWNLOADING && item.status != DownloadStatus.QUEUED) {
++            dialog.setNegativeButton(R.string.download_remove_history) { _, _ ->
++                DownloadQueueStore.remove(item.id)
++            }
++        }
++        if (item.fileUri.isNotBlank()) {
++            dialog.setNeutralButton(R.string.download_open_file) { _, _ ->
++                val uri = android.net.Uri.parse(item.fileUri)
++                runCatching {
++                    context.startActivity(
++                        android.content.Intent(android.content.Intent.ACTION_VIEW)
++                            .setDataAndType(uri, context.contentResolver.getType(uri))
++                            .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
++                    )
++                }
++            }
++        }
++        dialog.show()
++    }
++
++    private fun filterLabel(status: DownloadStatus) = when (status) {
++        DownloadStatus.QUEUED -> R.string.download_status_queued
++        DownloadStatus.DOWNLOADING -> R.string.download_filter_active
++        DownloadStatus.PAUSED -> R.string.download_filter_paused
++        DownloadStatus.COMPLETED -> R.string.download_filter_completed
++        DownloadStatus.FAILED -> R.string.download_filter_failed
++        DownloadStatus.CANCELLED -> R.string.download_status_cancelled_label
++    }
++
++    /** Size, speed and time left, only as reported by yt-dlp. */
++    private fun details(line: String): String {
++        val match = PROGRESS.find(line) ?: return line
++        val (size, speed, eta) = match.destructured
++        return "$size   •   $speed   •   ETA $eta"
++    }
++
+     companion object {
++        private val PROGRESS = Regex("""of\s+~?\s*(\S+)\s+at\s+(.+?)\s+ETA\s+(\S+)""")
++        fun isTelegram(url: String): Boolean =
++            android.net.Uri.parse(url).host?.lowercase() in setOf("t.me", "telegram.me")
++
+         private val DIFF = object : DiffUtil.ItemCallback<DownloadItem>() {
+             override fun areItemsTheSame(oldItem: DownloadItem, newItem: DownloadItem) =
+                 oldItem.id == newItem.id
+diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadOutputPublisher.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadOutputPublisher.kt
+index f7c31395c..db6b99bab 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadOutputPublisher.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadOutputPublisher.kt
+@@ -32,7 +32,11 @@ object DownloadOutputPublisher {
+         }
+     }
+ 
+-    fun publish(context: Context, workingDirectory: File): Int {
++    fun publish(
++        context: Context,
++        workingDirectory: File,
++        onPublished: (android.net.Uri) -> Unit = {},
++    ): Int {
+         if (!workingDirectory.exists()) return 0
+         val files = workingDirectory.walkTopDown()
+             .filter { it.isFile && !it.name.endsWith(".part") }
+@@ -41,7 +45,7 @@ object DownloadOutputPublisher {
+ 
+         files.forEach { file ->
+             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+-                publishWithMediaStore(context, file)
++                onPublished(publishWithMediaStore(context, file))
+             } else {
+                 publishToLegacyDownloads(context, file)
+             }
+@@ -51,7 +55,7 @@ object DownloadOutputPublisher {
+     }
+ 
+     @TargetApi(Build.VERSION_CODES.Q)
+-    private fun publishWithMediaStore(context: Context, file: File) {
++    private fun publishWithMediaStore(context: Context, file: File): android.net.Uri {
+         val values = ContentValues().apply {
+             put(MediaStore.MediaColumns.DISPLAY_NAME, file.name)
+             put(MediaStore.MediaColumns.MIME_TYPE, mimeType(file))
+@@ -73,6 +77,7 @@ object DownloadOutputPublisher {
+             values.clear()
+             values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+             resolver.update(uri, values, null, null)
++            return uri
+         } catch (error: Exception) {
+             resolver.delete(uri, null, null)
+             throw error
+diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueService.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueService.kt
+index 3adb8b521..e7c99abb4 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueService.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueService.kt
+@@ -83,6 +83,19 @@ class DownloadQueueService : Service() {
+         worker = serviceScope.launch {
+             while (true) {
+                 val item = DownloadQueueStore.nextQueued() ?: break
++                val wifiOnly = getSharedPreferences("retro_plus_download_options", MODE_PRIVATE)
++                    .getBoolean("wifi_only", false)
++                if (wifiOnly && getSystemService(android.net.ConnectivityManager::class.java)
++                        .isActiveNetworkMetered
++                ) {
++                    DownloadQueueStore.update(item.id) {
++                        it.copy(
++                            status = DownloadStatus.PAUSED,
++                            statusText = getString(R.string.download_wifi_waiting)
++                        )
++                    }
++                    continue
++                }
+                 activeId = item.id
+                 DownloadQueueStore.update(item.id) {
+                     it.copy(status = DownloadStatus.DOWNLOADING, statusText = "")
+@@ -133,11 +146,19 @@ class DownloadQueueService : Service() {
+         YoutubeDL.getInstance().execute(request, PROCESS_PREFIX + item.id) { progress, eta, line ->
+             val percent = progress.toInt().coerceIn(0, 100)
+             DownloadQueueStore.update(item.id) {
+-                it.copy(progress = percent, statusText = line.ifBlank { formatEta(eta) })
++                val name = line.substringAfter("Destination: ", "").substringAfterLast('/')
++                    .replace(Regex("\\.f\\d+(?=\\.\\w+$)"), "")
++                it.copy(
++                    progress = percent,
++                    statusText = line.ifBlank { formatEta(eta) },
++                    title = name.ifBlank { it.title }
++                )
+             }
+             serviceScope.launch(Dispatchers.Main) { updateNotification() }
+         }
+-        return DownloadOutputPublisher.publish(this, outputDirectory)
++        return DownloadOutputPublisher.publish(this, outputDirectory) { uri ->
++            DownloadQueueStore.update(item.id) { it.copy(fileUri = uri.toString()) }
++        }
+     }
+ 
+     private fun createRequest(item: DownloadItem, outputDirectory: File): YoutubeDLRequest {
+@@ -145,6 +166,8 @@ class DownloadQueueService : Service() {
+             .addOption("--no-playlist")
+             .addOption("--newline")
+             .addOption("--continue")
++            .addOption("--retries", "10")
++            .addOption("--fragment-retries", "10")
+             .addOption("-o", File(outputDirectory, "%(title).180B.%(ext)s").absolutePath)
+         if (item.isAudio) {
+             request.addOption("-f", "bestaudio/best")
+diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueStore.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueStore.kt
+index 6423c1ae3..ef7d1e9a0 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueStore.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueStore.kt
+@@ -32,6 +32,8 @@ data class DownloadItem(
+     val status: DownloadStatus = DownloadStatus.QUEUED,
+     val progress: Int = 0,
+     val statusText: String = "",
++    val title: String = "",
++    val fileUri: String = "",
+ )
+ 
+ object DownloadQueueStore {
+@@ -55,6 +57,12 @@ object DownloadQueueStore {
+     @Synchronized
+     fun enqueue(url: String, isAudio: Boolean, quality: Int): DownloadItem {
+         ensureInitialized()
++        mutableItems.value.firstOrNull {
++            it.url == url && it.isAudio == isAudio && it.quality == quality &&
++                it.status in setOf(
++                    DownloadStatus.QUEUED, DownloadStatus.DOWNLOADING, DownloadStatus.PAUSED
++                )
++        }?.let { return it }
+         val item = DownloadItem(
+             id = UUID.randomUUID().toString(),
+             url = url,
+@@ -79,6 +87,23 @@ object DownloadQueueStore {
+         replace(mutableItems.value.map { if (it.id == id) transform(it) else it })
+     }
+ 
++    /** History only: published files stay on the device. */
++    @Synchronized
++    fun remove(id: String) {
++        ensureInitialized()
++        replace(mutableItems.value.filterNot {
++            it.id == id && it.status != DownloadStatus.DOWNLOADING
++        })
++    }
++
++    @Synchronized
++    fun clearFinished() {
++        ensureInitialized()
++        replace(mutableItems.value.filterNot {
++            it.status == DownloadStatus.COMPLETED || it.status == DownloadStatus.CANCELLED
++        })
++    }
++
+     @Synchronized
+     fun all(): List<DownloadItem> = mutableItems.value
+ 
+@@ -105,6 +130,8 @@ object DownloadQueueStore {
+                     .put("status", item.status.name)
+                     .put("progress", item.progress)
+                     .put("statusText", item.statusText)
++                    .put("title", item.title)
++                    .put("fileUri", item.fileUri)
+             )
+         }
+     }.toString()
+@@ -129,7 +156,9 @@ object DownloadQueueStore {
+                     quality = item.optInt("quality"),
+                     status = recoveredStatus,
+                     progress = item.optInt("progress"),
+-                    statusText = item.optString("statusText")
++                    statusText = item.optString("statusText"),
++                    title = item.optString("title"),
++                    fileUri = item.optString("fileUri")
+                 )
+             }
+         } catch (error: Exception) {
+diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadsScreen.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadsScreen.kt
+new file mode 100644
+index 000000000..fcd420a2b
+--- /dev/null
++++ b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadsScreen.kt
+@@ -0,0 +1,103 @@
++/*
++ * Copyright (c) 2026 Retro Plus contributors.
++ * Based on Retro Music Player (GPL-3.0).
++ *
++ * Licensed under the GNU General Public License v3
++ */
++package code.name.monkey.retromusic.downloads
++
++import android.content.Context
++import android.content.Intent
++import androidx.lifecycle.LifecycleOwner
++import android.view.View
++import androidx.core.widget.doAfterTextChanged
++import androidx.lifecycle.Lifecycle
++import androidx.lifecycle.lifecycleScope
++import androidx.lifecycle.repeatOnLifecycle
++import androidx.recyclerview.widget.LinearLayoutManager
++import code.name.monkey.retromusic.R
++import code.name.monkey.retromusic.adapter.downloads.DownloadQueueAdapter
++import code.name.monkey.retromusic.databinding.ActivityDownloadQueueBinding
++import code.name.monkey.retromusic.downloads.DownloadQueueService
++import code.name.monkey.retromusic.downloads.DownloadQueueStore
++import code.name.monkey.retromusic.downloads.DownloadStatus
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.combine
++import kotlinx.coroutines.launch
++
++class DownloadsScreen(
++    private val context: Context,
++    private val binding: ActivityDownloadQueueBinding,
++    private val owner: LifecycleOwner,
++) {
++    fun bind() {
++        DownloadQueueStore.initialize(context)
++        val adapter = DownloadQueueAdapter(
++            onPause = { sendAction(DownloadQueueService.ACTION_PAUSE, it.id) },
++            onResume = { sendAction(DownloadQueueService.ACTION_RESUME, it.id) },
++            onRetry = { sendAction(DownloadQueueService.ACTION_RETRY, it.id) },
++            onCancel = { sendAction(DownloadQueueService.ACTION_CANCEL, it.id) }
++        )
++        binding.downloadList.layoutManager = LinearLayoutManager(context)
++        binding.downloadList.adapter = adapter
++
++        binding.openFolder.setOnClickListener {
++            runCatching {
++                context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS))
++            }
++        }
++        binding.clearFinished.setOnClickListener { DownloadQueueStore.clearFinished() }
++        val filter = MutableStateFlow(R.id.filterAll)
++        binding.filters.setOnCheckedChangeListener { _, id -> filter.value = id }
++
++        val prefs = context.getSharedPreferences("retro_plus_download_options", Context.MODE_PRIVATE)
++        binding.wifiOnly.isChecked = prefs.getBoolean("wifi_only", false)
++        binding.wifiOnly.setOnCheckedChangeListener { _, checked ->
++            prefs.edit().putBoolean("wifi_only", checked).apply()
++        }
++        val query = MutableStateFlow("")
++        binding.search.doAfterTextChanged { query.value = it?.toString().orEmpty().trim() }
++
++        owner.lifecycleScope.launch {
++            owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
++                combine(DownloadQueueStore.items, filter, query, ::Triple)
++                    .collect { (items, id, text) ->
++                        fun count(vararg s: DownloadStatus) = items.count { it.status in s }
++                        binding.summary.text = context.getString(
++                            R.string.download_summary,
++                            count(DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED),
++                            count(DownloadStatus.COMPLETED),
++                            count(DownloadStatus.FAILED)
++                        )
++                        val shown = items.filter {
++                            when (id) {
++                                R.id.filterActive -> it.status == DownloadStatus.DOWNLOADING ||
++                                    it.status == DownloadStatus.QUEUED
++                                R.id.filterPaused -> it.status == DownloadStatus.PAUSED
++                                R.id.filterCompleted -> it.status == DownloadStatus.COMPLETED
++                                R.id.filterFailed -> it.status == DownloadStatus.FAILED
++                                R.id.filterTelegram -> DownloadQueueAdapter.isTelegram(it.url)
++                                else -> true
++                            }
++                        }.filter {
++                            it.title.contains(text, true) || it.url.contains(text, true)
++                        }.asReversed()
++                        adapter.submitList(shown)
++                        binding.empty.visibility =
++                            if (shown.isEmpty()) View.VISIBLE else View.GONE
++                    }
++            }
++        }
++        if (DownloadQueueStore.all().any { it.status == DownloadStatus.QUEUED }) {
++            sendAction(DownloadQueueService.ACTION_PROCESS)
++        }
++    }
++
++    private fun sendAction(action: String, id: String? = null) {
++        val intent = Intent(context, DownloadQueueService::class.java).apply {
++            this.action = action
++            if (id != null) putExtra(DownloadQueueService.EXTRA_ID, id)
++        }
++        androidx.core.content.ContextCompat.startForegroundService(context, intent)
++    }
++}
+diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/TerminalOutput.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/TerminalOutput.kt
+new file mode 100644
+index 000000000..d8270be4e
+--- /dev/null
++++ b/app/src/main/java/code/name/monkey/retromusic/downloads/TerminalOutput.kt
+@@ -0,0 +1,82 @@
++package code.name.monkey.retromusic.downloads
++
++import android.content.ClipData
++import android.content.ClipboardManager
++import android.content.Context
++import android.content.Intent
++import android.graphics.Color
++import android.text.SpannableStringBuilder
++import android.text.Spanned
++import android.text.style.ForegroundColorSpan
++import code.name.monkey.retromusic.R
++import code.name.monkey.retromusic.activities.DownloadActivity
++import com.google.android.material.dialog.MaterialAlertDialogBuilder
++import org.json.JSONArray
++
++/** Shared by the terminal tab and the terminal activity. */
++object TerminalOutput {
++    fun colorize(text: CharSequence): CharSequence {
++        val result = SpannableStringBuilder()
++        text.lineSequence().forEach { line ->
++            val color = when {
++                line.startsWith("$ ") -> "#C4A7FF"
++                line.startsWith("ERROR") -> "#FF7B7B"
++                line.startsWith("WARNING") -> "#FFCB6B"
++                line.startsWith("[download]") -> "#5EE6FF"
++                else -> null
++            }
++            val start = result.length
++            result.append(line).append('\n')
++            if (color != null) {
++                result.setSpan(
++                    ForegroundColorSpan(Color.parseColor(color)),
++                    start, result.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
++                )
++            }
++        }
++        return result
++    }
++
++    private const val PREFERENCES = "retro_plus_terminal"
++    private const val KEY = "history"
++    private val SECRET = Regex(
++        "(^|\\s)(-u|-p|--username|--password|--video-password|--add-headers?|--cookies)(\\s|=|$)"
++    )
++
++    private fun history(context: Context): List<String> {
++        val json = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
++            .getString(KEY, "[]").orEmpty()
++        return runCatching { JSONArray(json).let { a -> List(a.length()) { a.getString(it) } } }
++            .getOrDefault(emptyList())
++    }
++
++    /** Commands that may carry credentials are never saved. */
++    fun remember(context: Context, command: String) {
++        if (command.isBlank() || SECRET.containsMatchIn(command)) return
++        val items = (listOf(command) + history(context)).distinct().take(50)
++        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
++            .putString(KEY, JSONArray(items).toString()).apply()
++    }
++
++    /** Picking an entry only fills the input; the user still presses Run. */
++    fun showHistory(context: Context, onPick: (String) -> Unit) {
++        val items = history(context)
++        MaterialAlertDialogBuilder(context)
++            .setTitle(R.string.terminal_history)
++            .setItems(items.toTypedArray()) { _, index -> onPick(items[index]) }
++            .show()
++    }
++
++    fun copy(context: Context, text: CharSequence) {
++        context.getSystemService(ClipboardManager::class.java)
++            .setPrimaryClip(ClipData.newPlainText("terminal", text))
++    }
++
++    /** Opens the download screen with the first link of the command; nothing starts by itself. */
++    fun openInDownloads(context: Context, command: CharSequence) {
++        context.startActivity(
++            Intent(context, DownloadActivity::class.java)
++                .putExtra(DownloadActivity.EXTRA_SHARED_URL, command.toString())
++        )
++    }
++}
+diff --git a/app/src/main/java/code/name/monkey/retromusic/fragments/downloads/DownloadsFragment.kt b/app/src/main/java/code/name/monkey/retromusic/fragments/downloads/DownloadsFragment.kt
+new file mode 100644
+index 000000000..42ce57632
+--- /dev/null
++++ b/app/src/main/java/code/name/monkey/retromusic/fragments/downloads/DownloadsFragment.kt
+@@ -0,0 +1,25 @@
++package code.name.monkey.retromusic.fragments.downloads
++
++import android.os.Bundle
++import android.view.View
++import androidx.core.view.updatePadding
++import androidx.fragment.app.Fragment
++import code.name.monkey.retromusic.R
++import code.name.monkey.retromusic.databinding.ActivityDownloadQueueBinding
++import code.name.monkey.retromusic.downloads.DownloadsScreen
++import code.name.monkey.retromusic.fragments.LibraryViewModel
++import org.koin.androidx.viewmodel.ext.android.activityViewModel
++
++class DownloadsFragment : Fragment(R.layout.activity_download_queue) {
++
++    private val libraryViewModel: LibraryViewModel by activityViewModel()
++
++    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
++        super.onViewCreated(view, savedInstanceState)
++        val binding = ActivityDownloadQueueBinding.bind(view)
++        libraryViewModel.getFabMargin().observe(viewLifecycleOwner) {
++            binding.root.updatePadding(bottom = it)
++        }
++        DownloadsScreen(requireContext(), binding, viewLifecycleOwner).bind()
++    }
++}
+diff --git a/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt b/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt
+index d7c508c4f..3c08e9ee5 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt
+@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
+ import code.name.monkey.retromusic.R
+ import code.name.monkey.retromusic.databinding.ActivityYtdlpTerminalBinding
+ import code.name.monkey.retromusic.downloads.DownloadOutputPublisher
++import code.name.monkey.retromusic.downloads.TerminalOutput
+ import code.name.monkey.retromusic.fragments.LibraryViewModel
+ import com.yausername.ffmpeg.FFmpeg
+ import com.yausername.youtubedl_android.YoutubeDL
+@@ -45,7 +46,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+         reenterTransition = MaterialFadeThrough()
+         _binding = ActivityYtdlpTerminalBinding.bind(view)
+         libraryViewModel.getFabMargin().observe(viewLifecycleOwner) { margin ->
+-            binding.outputScroll.updateLayoutParams<ViewGroup.MarginLayoutParams> {
++            binding.bottomBar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                 bottomMargin = margin
+             }
+         }
+@@ -53,6 +54,17 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+         binding.status.setText(R.string.ytdlp_terminal_ready)
+         binding.runButton.setOnClickListener { runCommand() }
+         binding.stopButton.setOnClickListener { stopCommand() }
++        binding.historyButton.setOnClickListener {
++            TerminalOutput.showHistory(requireContext()) { binding.commandInput.setText(it) }
++        }
++        binding.copyButton.setOnClickListener { TerminalOutput.copy(requireContext(), output) }
++        binding.clearButton.setOnClickListener {
++            output.clear()
++            binding.output.text = ""
++        }
++        binding.queueButton.setOnClickListener {
++            TerminalOutput.openInDownloads(requireContext(), binding.commandInput.text ?: "")
++        }
+     }
+ 
+     private fun runCommand() {
+@@ -79,6 +91,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+             return
+         }
+ 
++        TerminalOutput.remember(requireContext(), binding.commandInput.text.toString().trim())
+         output.clear()
+         binding.output.text = ""
+         binding.progress.isVisible = true
+@@ -166,8 +179,11 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+         if (output.length > MAX_OUTPUT_LENGTH) {
+             output.delete(0, output.length - MAX_OUTPUT_LENGTH)
+         }
+-        views.output.text = output.toString()
+-        views.outputScroll.post { views.outputScroll.fullScroll(View.FOCUS_DOWN) }
++        val atBottom = !views.outputScroll.canScrollVertically(1)
++        views.output.text = TerminalOutput.colorize(output)
++        if (atBottom) {
++            views.outputScroll.post { views.outputScroll.fullScroll(View.FOCUS_DOWN) }
++        }
+     }
+ 
+     private fun tokenize(command: String): List<String> {
+diff --git a/app/src/main/java/code/name/monkey/retromusic/model/CategoryInfo.kt b/app/src/main/java/code/name/monkey/retromusic/model/CategoryInfo.kt
+index f14532645..e7f807183 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/model/CategoryInfo.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/model/CategoryInfo.kt
+@@ -40,6 +40,7 @@ data class CategoryInfo(
+         Videos(R.id.action_video, R.string.videos, R.drawable.ic_video_library),
+         Terminal(R.id.action_terminal, R.string.ytdlp_terminal, R.drawable.ic_download),
+         Web(R.id.action_web, R.string.web_tab, R.drawable.ic_web_globe),
++        Downloads(R.id.action_downloads, R.string.downloads, R.drawable.ic_download),
+         Search(R.id.action_search, R.string.action_search, R.drawable.ic_search);
+     }
+ }
+diff --git a/app/src/main/java/code/name/monkey/retromusic/util/PreferenceUtil.kt b/app/src/main/java/code/name/monkey/retromusic/util/PreferenceUtil.kt
+index 9f045ce6b..6be7e9c4d 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/util/PreferenceUtil.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/util/PreferenceUtil.kt
+@@ -149,6 +149,7 @@ object PreferenceUtil {
+         CategoryInfo(CategoryInfo.Category.Folder, false),
+         CategoryInfo(CategoryInfo.Category.Terminal, false),
+         CategoryInfo(CategoryInfo.Category.Web, false),
++        CategoryInfo(CategoryInfo.Category.Downloads, false),
+         CategoryInfo(CategoryInfo.Category.Search, false)
+     )
+ 
+diff --git a/app/src/main/res/drawable/bg_console_glass.xml b/app/src/main/res/drawable/bg_console_glass.xml
+new file mode 100644
+index 000000000..583e27a8f
+--- /dev/null
++++ b/app/src/main/res/drawable/bg_console_glass.xml
+@@ -0,0 +1,3 @@
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++    <item><shape><gradient android:angle="315" android:startColor="#231A3D" android:centerColor="#0C101C" android:endColor="#0E2A36" /></shape></item>
++</layer-list>
+diff --git a/app/src/main/res/layout/activity_download_queue.xml b/app/src/main/res/layout/activity_download_queue.xml
+index e8660c393..b56928910 100644
+--- a/app/src/main/res/layout/activity_download_queue.xml
++++ b/app/src/main/res/layout/activity_download_queue.xml
+@@ -1,8 +1,11 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+     android:fitsSystemWindows="true"
++    android:background="@drawable/bg_console_glass"
++    android:theme="@style/ThemeOverlay.MaterialComponents.Dark"
+     android:orientation="vertical">
+ 
+     <com.google.android.material.appbar.MaterialToolbar
+@@ -11,6 +14,106 @@
+         android:layout_height="?attr/actionBarSize"
+         android:title="@string/downloads" />
+ 
++    <com.google.android.material.textview.MaterialTextView
++        android:id="@+id/summary"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:padding="16dp"
++        android:textColor="#FFFFFF"
++        android:textAppearance="@style/TextViewSubtitle1" />
++
++    <com.google.android.material.button.MaterialButton
++        android:id="@+id/openFolder"
++        style="@style/Widget.MaterialComponents.Button.TextButton"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_gravity="end"
++        android:layout_marginEnd="12dp"
++        android:text="@string/download_open_folder" />
++
++    <com.google.android.material.button.MaterialButton android:id="@+id/clearFinished" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="#B9AEFF" app:strokeColor="#44478A" android:text="@string/download_clear_finished" android:layout_gravity="end" android:layout_marginEnd="12dp"/>
++    <EditText
++        android:id="@+id/search"
++        android:layout_width="match_parent"
++        android:layout_height="48dp"
++        android:layout_marginHorizontal="16dp"
++        android:hint="@string/download_search_history"
++        android:inputType="text"
++        android:textColor="#FFFFFF"
++        android:textColorHint="#8D93B5" />
++
++    <com.google.android.material.switchmaterial.SwitchMaterial
++        android:id="@+id/wifiOnly"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:paddingHorizontal="16dp"
++        android:text="@string/download_wifi_only"
++        android:textColor="#FFFFFF" />
++
++    <HorizontalScrollView
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:paddingHorizontal="12dp"
++        android:scrollbars="none">
++
++        <com.google.android.material.chip.ChipGroup
++            android:id="@+id/filters"
++            android:layout_width="wrap_content"
++            android:layout_height="wrap_content"
++            app:selectionRequired="true"
++            app:singleLine="true"
++            app:singleSelection="true">
++            <com.google.android.material.chip.Chip
++                android:id="@+id/filterAll"
++                style="@style/Widget.MaterialComponents.Chip.Choice"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:checkable="true"
++                android:checked="true"
++                android:text="@string/download_filter_all" />
++            <com.google.android.material.chip.Chip
++                android:id="@+id/filterActive"
++                style="@style/Widget.MaterialComponents.Chip.Choice"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:checkable="true"
++                android:checked="false"
++                android:text="@string/download_filter_active" />
++            <com.google.android.material.chip.Chip
++                android:id="@+id/filterPaused"
++                style="@style/Widget.MaterialComponents.Chip.Choice"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:checkable="true"
++                android:checked="false"
++                android:text="@string/download_filter_paused" />
++            <com.google.android.material.chip.Chip
++                android:id="@+id/filterCompleted"
++                style="@style/Widget.MaterialComponents.Chip.Choice"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:checkable="true"
++                android:checked="false"
++                android:text="@string/download_filter_completed" />
++            <com.google.android.material.chip.Chip
++                android:id="@+id/filterFailed"
++                style="@style/Widget.MaterialComponents.Chip.Choice"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:checkable="true"
++                android:checked="false"
++                android:text="@string/download_filter_failed" />
++            <com.google.android.material.chip.Chip
++                android:id="@+id/filterTelegram"
++                style="@style/Widget.MaterialComponents.Chip.Choice"
++                android:layout_width="wrap_content"
++                android:layout_height="wrap_content"
++                android:checkable="true"
++                android:checked="false"
++                android:text="@string/download_filter_telegram" />
++        </com.google.android.material.chip.ChipGroup>
++    </HorizontalScrollView>
++
+     <FrameLayout
+         android:layout_width="match_parent"
+         android:layout_height="0dp"
+diff --git a/app/src/main/res/layout/activity_run.xml b/app/src/main/res/layout/activity_run.xml
+index 477e57b9c..4124a03d5 100644
+--- a/app/src/main/res/layout/activity_run.xml
++++ b/app/src/main/res/layout/activity_run.xml
+@@ -114,6 +114,8 @@
+ 
+ <com.google.android.material.button.MaterialButton
+     android:id="@+id/startButton"
++    android:textColor="#FFFFFFFF"
++    app:backgroundTint="#E8553D"
+     android:layout_width="180dp"
+     android:layout_height="60dp"
+     android:stateListAnimator="@animator/press_bounce"
+diff --git a/app/src/main/res/layout/activity_ytdlp_terminal.xml b/app/src/main/res/layout/activity_ytdlp_terminal.xml
+index 15db5c923..0a4b4fa3a 100644
+--- a/app/src/main/res/layout/activity_ytdlp_terminal.xml
++++ b/app/src/main/res/layout/activity_ytdlp_terminal.xml
+@@ -1,8 +1,10 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+     android:fitsSystemWindows="true"
++    android:background="@drawable/bg_console_glass"
++    android:theme="@style/ThemeOverlay.MaterialComponents.Dark"
+     android:orientation="vertical">
+ 
+     <com.google.android.material.appbar.MaterialToolbar
+@@ -11,11 +13,83 @@
+         android:layout_height="?attr/actionBarSize"
+         android:title="@string/ytdlp_terminal" />
+ 
++
++
++    <ProgressBar
++        android:id="@+id/progress"
++        style="?android:attr/progressBarStyleHorizontal"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:max="100"
++        android:visibility="gone" />
++
++    <com.google.android.material.textview.MaterialTextView
++        android:id="@+id/status"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:paddingHorizontal="16dp"
++        android:paddingVertical="8dp"
++        android:textAppearance="@style/TextViewBody2" />
++
++    <LinearLayout
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:orientation="horizontal">
++
++        <com.google.android.material.button.MaterialButton
++            android:id="@+id/historyButton"
++            style="@style/Widget.MaterialComponents.Button.TextButton"
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_weight="1"
++            android:text="@string/terminal_history" />
++        <com.google.android.material.button.MaterialButton
++            android:id="@+id/copyButton"
++            style="@style/Widget.MaterialComponents.Button.TextButton"
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_weight="1"
++            android:text="@string/terminal_copy" />
++        <com.google.android.material.button.MaterialButton
++            android:id="@+id/clearButton"
++            style="@style/Widget.MaterialComponents.Button.TextButton"
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_weight="1"
++            android:text="@string/terminal_clear" />
++        <com.google.android.material.button.MaterialButton
++            android:id="@+id/queueButton"
++            style="@style/Widget.MaterialComponents.Button.TextButton"
++            android:layout_width="0dp"
++            android:layout_height="wrap_content"
++            android:layout_weight="1"
++            android:text="@string/terminal_to_downloads" />
++    </LinearLayout>
++
++    <ScrollView
++        android:id="@+id/outputScroll"
++        android:layout_width="match_parent"
++        android:layout_height="0dp"
++        android:layout_weight="1"
++        android:background="#66050810"
++        android:fillViewport="true">
++
++        <com.google.android.material.textview.MaterialTextView
++            android:id="@+id/output"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:fontFamily="monospace"
++            android:padding="12dp"
++            android:textIsSelectable="true"
++            android:textColor="#E6E6E6"
++            android:textSize="12sp" />
++    </ScrollView>
++<LinearLayout android:id="@+id/bottomBar" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+     <com.google.android.material.textfield.TextInputLayout
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+         android:layout_marginHorizontal="16dp"
+-        android:layout_marginTop="12dp"
++        app:boxStrokeColor="#00E6A0"
+         android:hint="@string/ytdlp_terminal_hint">
+ 
+         <com.google.android.material.textfield.TextInputEditText
+@@ -29,7 +103,6 @@
+             android:minLines="2"
+             android:maxLines="5" />
+     </com.google.android.material.textfield.TextInputLayout>
+-
+     <LinearLayout
+         android:layout_width="match_parent"
+         android:layout_height="wrap_content"
+@@ -52,39 +125,5 @@
+             android:layout_height="wrap_content"
+             android:text="@string/ytdlp_terminal_run" />
+     </LinearLayout>
+-
+-    <ProgressBar
+-        android:id="@+id/progress"
+-        style="?android:attr/progressBarStyleHorizontal"
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:max="100"
+-        android:visibility="gone" />
+-
+-    <com.google.android.material.textview.MaterialTextView
+-        android:id="@+id/status"
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:paddingHorizontal="16dp"
+-        android:paddingVertical="8dp"
+-        android:textAppearance="@style/TextViewBody2" />
+-
+-    <ScrollView
+-        android:id="@+id/outputScroll"
+-        android:layout_width="match_parent"
+-        android:layout_height="0dp"
+-        android:layout_weight="1"
+-        android:background="#101014"
+-        android:fillViewport="true">
+-
+-        <com.google.android.material.textview.MaterialTextView
+-            android:id="@+id/output"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:fontFamily="monospace"
+-            android:padding="12dp"
+-            android:textIsSelectable="true"
+-            android:textColor="#E6E6E6"
+-            android:textSize="12sp" />
+-    </ScrollView>
++</LinearLayout>
+ </LinearLayout>
+diff --git a/app/src/main/res/layout/item_download.xml b/app/src/main/res/layout/item_download.xml
+index bbff6a2e9..379e8a707 100644
+--- a/app/src/main/res/layout/item_download.xml
++++ b/app/src/main/res/layout/item_download.xml
+@@ -1,64 +1,12 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    android:layout_width="match_parent"
+-    android:layout_height="wrap_content"
+-    android:layout_marginHorizontal="12dp"
+-    android:layout_marginVertical="6dp"
+-    app:cardCornerRadius="20dp"
+-    app:cardElevation="0dp"
+-    app:strokeColor="?android:attr/textColorHint"
+-    app:strokeWidth="1dp">
+-
+-    <LinearLayout
+-        android:layout_width="match_parent"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        android:padding="16dp">
+-
+-        <com.google.android.material.textview.MaterialTextView
+-            android:id="@+id/title"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:ellipsize="middle"
+-            android:maxLines="1"
+-            android:textAppearance="@style/TextViewSubtitle1" />
+-
+-        <com.google.android.material.textview.MaterialTextView
+-            android:id="@+id/status"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:ellipsize="end"
+-            android:maxLines="3"
+-            android:textAppearance="@style/TextViewBody2"
+-            android:textColor="?android:attr/textColorSecondary" />
+-
+-        <ProgressBar
+-            android:id="@+id/progress"
+-            style="?android:attr/progressBarStyleHorizontal"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:max="100"
+-            android:visibility="gone" />
+-
+-        <LinearLayout
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:gravity="end">
+-
+-            <com.google.android.material.button.MaterialButton
+-                android:id="@+id/actionButton"
+-                style="@style/Widget.MaterialComponents.Button.TextButton"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                android:text="@string/download_pause" />
+-
+-            <com.google.android.material.button.MaterialButton
+-                android:id="@+id/cancelButton"
+-                style="@style/Widget.MaterialComponents.Button.TextButton"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                android:text="@string/download_cancel" />
+-        </LinearLayout>
+-    </LinearLayout>
+-</com.google.android.material.card.MaterialCardView>
++<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginHorizontal="12dp" android:layout_marginVertical="6dp" app:cardBackgroundColor="#14FFFFFF" app:cardCornerRadius="16dp" app:cardElevation="0dp" app:strokeColor="#2EFFFFFF" app:strokeWidth="1dp">
++<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="14dp">
++<TextView android:id="@+id/badge" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#9DA3C7" android:textSize="13sp" android:textStyle="bold" android:gravity="end"/>
++<TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="16sp" android:maxLines="2" android:ellipsize="end" android:textStyle="bold"/>
++<TextView android:id="@+id/source" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#9DA3C7" android:textSize="13sp" android:maxLines="1" android:ellipsize="end"/>
++<com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/progress" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:max="100" app:trackColor="#252949" app:trackCornerRadius="4dp" app:trackThickness="8dp" />
++<TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#9DA3C7" android:textSize="13sp" android:maxLines="3" android:layout_marginTop="6dp"/>
++<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="end">
++<com.google.android.material.button.MaterialButton android:id="@+id/copyButton" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="#B9AEFF" app:strokeColor="#44478A" android:text="@string/download_copy_link" />
++<com.google.android.material.button.MaterialButton android:id="@+id/actionButton" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="#B9AEFF" app:strokeColor="#44478A"  />
++<com.google.android.material.button.MaterialButton android:id="@+id/cancelButton" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="#B9AEFF" app:strokeColor="#44478A"  />
++</LinearLayout></LinearLayout></com.google.android.material.card.MaterialCardView>
+diff --git a/app/src/main/res/navigation/main_graph.xml b/app/src/main/res/navigation/main_graph.xml
+index 3eece5ce7..654960281 100644
+--- a/app/src/main/res/navigation/main_graph.xml
++++ b/app/src/main/res/navigation/main_graph.xml
+@@ -113,6 +113,9 @@
+         android:id="@+id/action_video"
+         android:name="code.name.monkey.retromusic.fragments.videos.VideosFragment"
+         tools:layout="@layout/fragment_videos" />
++    <fragment
++        android:id="@+id/action_downloads"
++        android:name="code.name.monkey.retromusic.fragments.downloads.DownloadsFragment" />
+     <fragment
+         android:id="@+id/action_terminal"
+         android:name="code.name.monkey.retromusic.fragments.terminal.TerminalFragment" />
+diff --git a/app/src/main/res/values-ar-rSA/strings.xml b/app/src/main/res/values-ar-rSA/strings.xml
+index 570ae9cf4..23a886143 100644
+--- a/app/src/main/res/values-ar-rSA/strings.xml
++++ b/app/src/main/res/values-ar-rSA/strings.xml
+@@ -516,4 +516,27 @@
+     <string name="scan_complete">اكتمل المسح: %1$d تم العثور على وسائط صوتية.</string>
+     <string name="pref_save_last_directory_summary">When switching to folder view, restore last used directory</string>
+     <string name="pref_save_last_directory_title">Save Last Directory</string>
++    <string name="download_details">تفاصيل التنزيل</string>
++    <string name="download_copy_link">نسخ الرابط</string>
++    <string name="download_remove_history">حذف من السجل</string>
++    <string name="download_summary">نشط: %1$d   مكتمل: %2$d   فشل: %3$d</string>
++    <string name="download_filter_all">الكل</string>
++    <string name="download_filter_active">نشط</string>
++    <string name="download_filter_paused">متوقف</string>
++    <string name="download_filter_completed">مكتمل</string>
++    <string name="download_filter_failed">فشل</string>
++    <string name="download_filter_telegram">تيليجرام</string>
++    <string name="terminal_copy">نسخ</string>
++    <string name="terminal_clear">مسح</string>
++    <string name="terminal_to_downloads">تنزيل</string>
++    <string name="download_clear_finished">مسح المكتمل</string>
++    <string name="download_search_history">ابحث في التنزيلات</string>
++    <string name="terminal_history">السجل</string>
++    <string name="download_open_folder">فتح التنزيلات</string>
++    <string name="download_wifi_only">Wi-Fi فقط</string>
++    <string name="download_wifi_waiting">متوقف: مش على Wi-Fi</string>
++    <string name="download_open_file">فتح الملف</string>
++    <string name="run_summary">ملخص الجري</string>
++    <string name="run_share">مشاركة</string>
++    <string name="run_summary_text">الوقت: %1$s\nالخطوات: %2$d\nالمسافة (تقريبية): %3$s كم\nالإيقاع: %4$s /كم</string>
+ </resources>
+diff --git a/app/src/main/res/values/ids.xml b/app/src/main/res/values/ids.xml
+index 6091b288a..70efd545f 100644
+--- a/app/src/main/res/values/ids.xml
++++ b/app/src/main/res/values/ids.xml
+@@ -6,6 +6,7 @@
+     <item name="action_genre" type="id" />
+     <item name="action_video" type="id" />
+     <item name="action_terminal" type="id" />
++    <item name="action_downloads" type="id" />
+     <item name="action_web" type="id" />
+     <item name="glass_drift" type="id" />
+     <item name="action_album_sort_order_asc" type="id" />
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 13f88d7b8..72336b97a 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -627,4 +627,27 @@
+         <item>@string/download_audio_quality_low</item>
+     </string-array>
+ 
++    <string name="download_details">Download details</string>
++    <string name="download_copy_link">Copy link</string>
++    <string name="download_remove_history">Remove from history</string>
++    <string name="download_summary">Active: %1$d   Completed: %2$d   Failed: %3$d</string>
++    <string name="download_filter_all">All</string>
++    <string name="download_filter_active">Active</string>
++    <string name="download_filter_paused">Paused</string>
++    <string name="download_filter_completed">Completed</string>
++    <string name="download_filter_failed">Failed</string>
++    <string name="download_filter_telegram">Telegram</string>
++    <string name="terminal_copy">Copy</string>
++    <string name="terminal_clear">Clear</string>
++    <string name="terminal_to_downloads">Download</string>
++    <string name="download_clear_finished">Clear finished</string>
++    <string name="download_search_history">Search downloads</string>
++    <string name="terminal_history">History</string>
++    <string name="download_open_folder">Open downloads</string>
++    <string name="download_wifi_only">Wi-Fi only</string>
++    <string name="download_wifi_waiting">Paused: not on Wi-Fi</string>
++    <string name="download_open_file">Open file</string>
++    <string name="run_summary">Run summary</string>
++    <string name="run_share">Share</string>
++    <string name="run_summary_text">Time: %1$s\nSteps: %2$d\nDistance (estimate): %3$s km\nPace: %4$s /km</string>
+ </resources>
