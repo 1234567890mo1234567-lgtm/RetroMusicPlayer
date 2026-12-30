@@ -1,15 +1,15 @@
-diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/VideoPlayerActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/VideoPlayerActivity.kt
-index 78b67f6c5..c9e2f44f8 100644
---- a/app/src/main/java/code/name/monkey/retromusic/activities/VideoPlayerActivity.kt
-+++ b/app/src/main/java/code/name/monkey/retromusic/activities/VideoPlayerActivity.kt
-@@ -281,6 +281,7 @@ class VideoPlayerActivity : AppCompatActivity() {
-         saveResumePosition()
-         videoUri = next
-         resumePosition = getResumePosition(next)
-+        hasSeekedToResumePosition = true
-         binding.videoTitle.text = getVideoTitle(next)
-         exoPlayer.setMediaItem(MediaItem.fromUri(next), resumePosition.coerceAtLeast(0L))
-         exoPlayer.prepare()
+diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/JumpRopeActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/JumpRopeActivity.kt
+index bcd2c71a8..8a527495e 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/activities/JumpRopeActivity.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/activities/JumpRopeActivity.kt
+@@ -92,6 +92,7 @@ class JumpRopeActivity : AppCompatActivity() {
+         preview.controller = controller
+     }
+ 
++    @androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
+     private fun analyze(proxy: ImageProxy) {
+         val image = proxy.image
+         if (image == null) {
 diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueService.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueService.kt
 index e7c99abb4..5521c2481 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueService.kt
