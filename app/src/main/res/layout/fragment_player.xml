@@ -70,7 +70,7 @@
     <View
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:layout_marginHorizontal="12dp"
+        android:layout_marginHorizontal="6dp"
         android:background="@drawable/bg_glass_card"
         app:layout_constraintBottom_toBottomOf="@id/playbackControlsFragment"
         app:layout_constraintEnd_toEndOf="parent"

@@ -7,6 +7,7 @@
 package code.name.monkey.retromusic.downloads
 
 import android.content.Context
+import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -132,7 +133,9 @@ object DownloadQueueStore {
                 )
             }
         } catch (error: Exception) {
-            throw IllegalStateException("Unable to restore download queue", error)
+            // A damaged queue must not crash the app on every start
+            Log.e("DownloadQueueStore", "Unable to restore download queue", error)
+            emptyList()
         }
     }
 }

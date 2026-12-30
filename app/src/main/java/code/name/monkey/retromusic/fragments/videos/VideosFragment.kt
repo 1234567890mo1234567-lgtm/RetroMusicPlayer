@@ -25,12 +25,14 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import code.name.monkey.retromusic.extensions.loadGlassBackground
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.navigation.fragment.findNavController
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import code.name.monkey.retromusic.activities.DownloadActivity
 import code.name.monkey.retromusic.activities.DownloadQueueActivity
 import code.name.monkey.retromusic.activities.DownloadSearchActivity
@@ -88,7 +90,8 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
         )
 
         binding.recyclerView.apply {
-            layoutManager = LinearLayoutManager(requireContext())
+            val columns = (resources.configuration.screenWidthDp / 180).coerceAtLeast(2)
+            layoutManager = GridLayoutManager(requireContext(), columns)
             adapter = videoAdapter
         }
 
@@ -101,8 +104,21 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
             updateEmptyAndPermissionState(videos)
         }
 
+        updateGlassBackground()
         checkForMargins()
         refreshIfPermitted()
+    }
+
+    private fun updateGlassBackground() {
+        view?.findViewById<ImageView>(R.id.glassBackground)?.let(::loadGlassBackground)
+    }
+
+    override fun onServiceConnected() {
+        updateGlassBackground()
+    }
+
+    override fun onPlayingMetaChanged() {
+        updateGlassBackground()
     }
 
     override fun onResume() {

@@ -7,37 +7,42 @@
 package code.name.monkey.retromusic.fragments.browser
 
 import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.DownloadManager
 import android.content.Context
-import android.graphics.Bitmap
+import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
-import android.view.KeyEvent
-import android.view.LayoutInflater
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
+import android.webkit.CookieManager
+import android.webkit.URLUtil
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.ImageView
 import androidx.activity.OnBackPressedCallback
-import androidx.core.content.edit
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.fragment.app.Fragment
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.DownloadActivity
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.databinding.FragmentBrowserBinding
-import code.name.monkey.retromusic.databinding.ItemWebBookmarkBinding
+import code.name.monkey.retromusic.extensions.loadGlassBackground
 import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.fragments.LibraryViewModel
-import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.bumptech.glide.Glide
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import org.json.JSONArray
-import org.json.JSONException
-import org.json.JSONObject
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.transition.MaterialFadeThrough
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
@@ -46,12 +51,24 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
     private var _binding: FragmentBrowserBinding? = null
     private val binding get() = _binding!!
     private val libraryViewModel: LibraryViewModel by activityViewModel()
-    private val prefs by lazy {
-        requireContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    }
-    private val bookmarks = mutableListOf<Bookmark>()
-    private val bookmarksAdapter = BookmarksAdapter(::openSite, ::confirmDelete)
     private var webState: Bundle? = null
+    private var openSiteUrl: String? = null
+    private var openSiteUrlHidden: String? = null
+    private var fullscreenView: View? = null
+    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+
+    private val filePicker =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            fileCallback?.onReceiveValue(
+                if (result.resultCode == Activity.RESULT_OK) {
+                    WebChromeClient.FileChooserParams.parseResult(result.resultCode, result.data)
+                } else {
+                    null
+                }
+            )
+            fileCallback = null
+        }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -60,31 +77,65 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
         _binding = FragmentBrowserBinding.bind(view)
 
         libraryViewModel.getFabMargin().observe(viewLifecycleOwner) { margin ->
-            binding.webView.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = margin
-            }
-            binding.bookmarksList.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            binding.browser.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = margin
             }
         }
-
-        loadBookmarks()
-        binding.bookmarksList.layoutManager = LinearLayoutManager(requireContext())
-        binding.bookmarksList.adapter = bookmarksAdapter
-        showBookmarks()
+        loadGlassBackground(binding.glassBackground)
         setupWebView()
         setupControls()
         setupBackNavigation()
 
         val state = webState ?: savedInstanceState?.getBundle(KEY_WEB_STATE)
-        if (state == null || binding.webView.restoreState(state) == null) {
-            binding.webView.loadUrl(prefs.getString(KEY_LAST_URL, null) ?: URL_FACEBOOK)
+        openSiteUrl = openSiteUrl ?: savedInstanceState?.getString(KEY_SITE)
+        if (state != null && binding.webView.restoreState(state) != null) {
+            showBrowser(openSiteUrl != null)
         }
+    }
+
+    private fun setupControls() {
+        mapOf(
+            binding.tileFacebook to "https://m.facebook.com",
+            binding.tileInstagram to "https://www.instagram.com",
+            binding.tileTiktok to "https://www.tiktok.com",
+            binding.tileYoutube to "https://m.youtube.com"
+        ).forEach { (tile, url) ->
+            // Each tile shows the icon that the site itself publishes
+            Glide.with(this)
+                .load("https://www.google.com/s2/favicons?sz=128&domain=${Uri.parse(url).host}")
+                .placeholder(R.drawable.ic_web_globe)
+                .into(tile.getChildAt(0) as ImageView)
+            tile.setOnClickListener { openSite(url) }
+        }
+        binding.btnHome.setOnClickListener {
+            binding.webView.onPause()
+            showBrowser(false)
+            openSiteUrlHidden = openSiteUrl
+            openSiteUrl = null
+        }
+        binding.btnRefresh.setOnClickListener { binding.webView.reload() }
+        binding.btnDownload.setOnClickListener { binding.webView.url?.let(::downloadVideo) }
+    }
+
+    private fun openSite(url: String) {
+        // Going back to the same site keeps the page where it was left
+        if (url != openSiteUrlHidden) {
+            binding.webView.loadUrl(url)
+        }
+        openSiteUrl = url
+        binding.webView.onResume()
+        showBrowser(true)
+    }
+
+    private fun showBrowser(show: Boolean) {
+        binding.browser.isVisible = show
+        binding.launcher.isVisible = !show
     }
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
-        binding.webView.settings.apply {
+        val web = binding.webView
+        web.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
             loadWithOverviewMode = true
@@ -92,58 +143,143 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
             builtInZoomControls = true
             displayZoomControls = false
             allowFileAccess = false
-            allowContentAccess = false
         }
-
-        binding.webView.webViewClient = object : WebViewClient() {
+        web.webViewClient = object : WebViewClient() {
             // Block app links such as intent:// or fb://, which the WebView cannot load
             override fun shouldOverrideUrlLoading(
                 view: WebView,
                 request: WebResourceRequest
             ): Boolean = request.url.scheme !in listOf("http", "https")
-
-            override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-                onUrlChanged(url)
-            }
-
-            // Also covers in-page navigation on single page sites
-            override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
-                onUrlChanged(url)
-            }
         }
-
-        binding.webView.webChromeClient = object : WebChromeClient() {
+        web.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
                 _binding?.progress?.progress = newProgress
                 _binding?.progress?.isVisible = newProgress < 100
             }
+
+            override fun onShowFileChooser(
+                webView: WebView,
+                filePathCallback: ValueCallback<Array<Uri>>,
+                fileChooserParams: FileChooserParams
+            ): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = filePathCallback
+                return try {
+                    filePicker.launch(fileChooserParams.createIntent())
+                    true
+                } catch (_: android.content.ActivityNotFoundException) {
+                    fileCallback = null
+                    false
+                }
+            }
+
+            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                exitFullscreen()
+                view.setBackgroundColor(Color.BLACK)
+                (requireActivity().window.decorView as FrameLayout).addView(view)
+                fullscreenView = view
+                fullscreenCallback = callback
+            }
+
+            override fun onHideCustomView() {
+                exitFullscreen()
+            }
+        }
+        web.setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+            downloadFile(url, userAgent, contentDisposition, mimeType)
+        }
+        web.setOnLongClickListener { onLongPress() }
+    }
+
+    private fun exitFullscreen() {
+        val view = fullscreenView ?: return
+        (view.parent as? ViewGroup)?.removeView(view)
+        fullscreenView = null
+        fullscreenCallback?.onCustomViewHidden()
+        fullscreenCallback = null
+    }
+
+    private fun onLongPress(): Boolean {
+        val hit = binding.webView.hitTestResult
+        val target = hit.extra ?: return false
+        return when (hit.type) {
+            WebView.HitTestResult.SRC_ANCHOR_TYPE -> {
+                showDownloadMenu(image = null, link = target)
+                true
+            }
+            WebView.HitTestResult.IMAGE_TYPE -> {
+                showDownloadMenu(image = target, link = null)
+                true
+            }
+            WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE -> {
+                // The hit result only has the image address, so ask for the link too
+                val handler = Handler(Looper.getMainLooper()) { message ->
+                    showDownloadMenu(image = target, link = message.data.getString("url"))
+                    true
+                }
+                binding.webView.requestFocusNodeHref(handler.obtainMessage())
+                true
+            }
+            else -> false
         }
     }
 
-    private fun onUrlChanged(url: String) {
-        val views = _binding ?: return
-        if (!views.urlInput.hasFocus()) views.urlInput.setText(url)
-        if (url.startsWith("http")) prefs.edit { putString(KEY_LAST_URL, url) }
-        updateButtons()
+    private fun showDownloadMenu(image: String?, link: String?) {
+        if (_binding == null) return
+        val actions = mutableListOf<Pair<String, () -> Unit>>()
+        if (link != null) {
+            actions += getString(R.string.web_download_link) to { downloadVideo(link) }
+        }
+        if (image != null) {
+            actions += getString(R.string.web_download_image) to {
+                downloadFile(image, binding.webView.settings.userAgentString, null, null)
+            }
+        }
+        if (actions.isEmpty()) return
+        MaterialAlertDialogBuilder(requireContext())
+            .setItems(actions.map { it.first }.toTypedArray()) { _, which ->
+                actions[which].second()
+            }
+            .show()
     }
 
-    private fun setupControls() {
-        binding.btnBack.setOnClickListener { binding.webView.goBack() }
-        binding.btnForward.setOnClickListener { binding.webView.goForward() }
-        binding.btnRefresh.setOnClickListener { binding.webView.reload() }
-        binding.btnBookmark.setOnClickListener { toggleBookmark() }
-        binding.urlInput.setOnEditorActionListener { _, actionId, event ->
-            val go = actionId == EditorInfo.IME_ACTION_GO ||
-                (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
-            if (go) navigateFromInput()
-            go
-        }
-        binding.chipFacebook.setOnClickListener { openSite(URL_FACEBOOK) }
-        binding.chipInstagram.setOnClickListener { openSite(URL_INSTAGRAM) }
-        binding.chipTiktok.setOnClickListener { openSite(URL_TIKTOK) }
-        binding.chipYoutube.setOnClickListener { openSite(URL_YOUTUBE) }
-        binding.chipBookmarks.setOnClickListener {
-            binding.bookmarksPanel.isVisible = !binding.bookmarksPanel.isVisible
+    /** Videos go to the yt-dlp screen, where the user picks video or audio and quality. */
+    private fun downloadVideo(url: String) {
+        startActivity(
+            Intent(requireContext(), DownloadActivity::class.java)
+                .putExtra(DownloadActivity.EXTRA_SHARED_URL, url)
+        )
+    }
+
+    private fun downloadFile(
+        url: String,
+        userAgent: String,
+        contentDisposition: String?,
+        mimeType: String?
+    ) {
+        try {
+            val name = URLUtil.guessFileName(url, contentDisposition, mimeType)
+            val request = DownloadManager.Request(Uri.parse(url))
+                .addRequestHeader("User-Agent", userAgent)
+                .setNotificationVisibility(
+                    DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED
+                )
+                .setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS,
+                    "Retro Plus/$name"
+                )
+            CookieManager.getInstance().getCookie(url)?.let {
+                request.addRequestHeader("Cookie", it)
+            }
+            val manager =
+                requireContext().getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            manager.enqueue(request)
+            showToast(R.string.web_download_started)
+        } catch (_: IllegalArgumentException) {
+            // blob: and data: addresses cannot be handed to DownloadManager
+            showToast(R.string.web_download_failed)
+        } catch (_: SecurityException) {
+            showToast(R.string.web_download_failed)
         }
     }
 
@@ -154,9 +290,14 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
                 val playerExpanded = (activity as? MainActivity)
                     ?.getBottomSheetBehavior()?.state == BottomSheetBehavior.STATE_EXPANDED
                 when {
-                    !playerExpanded && binding.bookmarksPanel.isVisible ->
-                        binding.bookmarksPanel.isVisible = false
-                    !playerExpanded && binding.webView.canGoBack() -> binding.webView.goBack()
+                    fullscreenView != null -> exitFullscreen()
+                    !playerExpanded && binding.browser.isVisible -> {
+                        if (binding.webView.canGoBack()) {
+                            binding.webView.goBack()
+                        } else {
+                            binding.btnHome.performClick()
+                        }
+                    }
                     else -> {
                         isEnabled = false
                         dispatcher.onBackPressed()
@@ -167,90 +308,9 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
         })
     }
 
-    private fun navigateFromInput() {
-        val raw = binding.urlInput.text?.toString()?.trim().orEmpty()
-        if (raw.isEmpty()) return
-        val url = when {
-            raw.startsWith("http://") || raw.startsWith("https://") -> raw
-            raw.contains('.') && !raw.contains(' ') -> "https://$raw"
-            else -> "https://www.google.com/search?q=${Uri.encode(raw)}"
-        }
-        binding.urlInput.clearFocus()
-        openSite(url)
-    }
-
-    private fun openSite(url: String) {
-        binding.bookmarksPanel.isVisible = false
-        binding.webView.loadUrl(url)
-    }
-
-    private fun toggleBookmark() {
-        val url = binding.webView.url ?: return
-        if (bookmarks.removeAll { it.url == url }) {
-            showToast(R.string.web_bookmark_removed)
-        } else {
-            val title = binding.webView.title?.takeIf { it.isNotBlank() } ?: url
-            bookmarks.add(0, Bookmark(title, url))
-            showToast(R.string.web_bookmark_saved)
-        }
-        onBookmarksChanged()
-    }
-
-    private fun confirmDelete(bookmark: Bookmark) {
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.web_remove_bookmark)
-            .setMessage(bookmark.title)
-            .setPositiveButton(R.string.action_delete) { _, _ ->
-                bookmarks.remove(bookmark)
-                onBookmarksChanged()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
-    }
-
-    private fun onBookmarksChanged() {
-        val array = JSONArray()
-        bookmarks.forEach { array.put(JSONObject().put("title", it.title).put("url", it.url)) }
-        prefs.edit { putString(KEY_BOOKMARKS, array.toString()) }
-        showBookmarks()
-        updateButtons()
-    }
-
-    private fun loadBookmarks() {
-        bookmarks.clear()
-        try {
-            val array = JSONArray(prefs.getString(KEY_BOOKMARKS, "[]"))
-            for (i in 0 until array.length()) {
-                val item = array.getJSONObject(i)
-                bookmarks.add(Bookmark(item.getString("title"), item.getString("url")))
-            }
-        } catch (_: JSONException) {
-            bookmarks.clear()
-        }
-    }
-
-    private fun showBookmarks() {
-        val views = _binding ?: return
-        bookmarksAdapter.submit(bookmarks)
-        views.bookmarksEmpty.isVisible = bookmarks.isEmpty()
-    }
-
-    private fun updateButtons() {
-        val views = _binding ?: return
-        val web = views.webView
-        views.btnBack.isEnabled = web.canGoBack()
-        views.btnBack.alpha = if (web.canGoBack()) 1f else 0.35f
-        views.btnForward.isEnabled = web.canGoForward()
-        views.btnForward.alpha = if (web.canGoForward()) 1f else 0.35f
-        views.btnBookmark.setImageResource(
-            if (bookmarks.any { it.url == web.url }) R.drawable.ic_favorite
-            else R.drawable.ic_favorite_border
-        )
-    }
-
     override fun onResume() {
         super.onResume()
-        _binding?.webView?.onResume()
+        if (_binding?.browser?.isVisible == true) binding.webView.onResume()
     }
 
     override fun onPause() {
@@ -262,62 +322,20 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
         super.onSaveInstanceState(outState)
         val state = _binding?.let { Bundle().apply { it.webView.saveState(this) } } ?: webState
         state?.let { outState.putBundle(KEY_WEB_STATE, it) }
+        outState.putString(KEY_SITE, openSiteUrl)
     }
 
     override fun onDestroyView() {
+        exitFullscreen()
         webState = Bundle().also { binding.webView.saveState(it) }
         (binding.webView.parent as ViewGroup).removeView(binding.webView)
         binding.webView.destroy()
-        binding.bookmarksList.adapter = null
         _binding = null
         super.onDestroyView()
     }
 
-    private data class Bookmark(val title: String, val url: String)
-
-    private class BookmarksAdapter(
-        private val onOpen: (String) -> Unit,
-        private val onLongPress: (Bookmark) -> Unit
-    ) : RecyclerView.Adapter<BookmarksAdapter.ViewHolder>() {
-
-        private val items = mutableListOf<Bookmark>()
-
-        @SuppressLint("NotifyDataSetChanged")
-        fun submit(list: List<Bookmark>) {
-            items.clear()
-            items.addAll(list)
-            notifyDataSetChanged()
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) = ViewHolder(
-            ItemWebBookmarkBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-        )
-
-        override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-            val item = items[position]
-            holder.binding.title.text = item.title
-            holder.binding.url.text = item.url
-            holder.binding.root.setOnClickListener { onOpen(item.url) }
-            holder.binding.root.setOnLongClickListener {
-                onLongPress(item)
-                true
-            }
-        }
-
-        override fun getItemCount() = items.size
-
-        class ViewHolder(val binding: ItemWebBookmarkBinding) :
-            RecyclerView.ViewHolder(binding.root)
-    }
-
     companion object {
-        private const val PREFS = "retro_plus_web_browser"
-        private const val KEY_BOOKMARKS = "bookmarks"
-        private const val KEY_LAST_URL = "last_url"
         private const val KEY_WEB_STATE = "web_state"
-        private const val URL_FACEBOOK = "https://m.facebook.com"
-        private const val URL_INSTAGRAM = "https://www.instagram.com"
-        private const val URL_TIKTOK = "https://www.tiktok.com"
-        private const val URL_YOUTUBE = "https://m.youtube.com"
+        private const val KEY_SITE = "web_site"
     }
 }

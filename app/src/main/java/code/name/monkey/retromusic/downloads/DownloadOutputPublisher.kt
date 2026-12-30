@@ -8,6 +8,7 @@ package code.name.monkey.retromusic.downloads
 
 import android.content.ContentValues
 import android.content.Context
+import android.media.MediaScannerConnection
 import android.annotation.TargetApi
 import android.os.Build
 import android.os.Environment
@@ -91,6 +92,7 @@ object DownloadOutputPublisher {
         file.inputStream().use { input ->
             output.outputStream().use { input.copyTo(it) }
         }
+        MediaScannerConnection.scanFile(context, arrayOf(output.absolutePath), null, null)
     }
 
     private fun mimeType(file: File): String {

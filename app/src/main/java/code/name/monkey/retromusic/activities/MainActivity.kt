@@ -14,6 +14,8 @@
  */
 package code.name.monkey.retromusic.activities
 
+import android.view.animation.DecelerateInterpolator
+import android.view.View
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -99,6 +101,7 @@ class MainActivity : AbsCastActivity() {
                     if (PreferenceUtil.rememberLastTab) {
                         saveTab(destination.id)
                     }
+                    animateTabChange(destination.id)
                     // Show Bottom Navigation Bar
                     setBottomNavVisibility(visible = true, animate = true)
                 }
@@ -111,6 +114,29 @@ class MainActivity : AbsCastActivity() {
                 ) // Hide Bottom Navigation Bar
             }
         }
+    }
+
+    private var lastTabIndex = -1
+
+    private fun animateTabChange(id: Int) {
+        val menu = navigationView.menu
+        val index = (0 until menu.size()).indexOfFirst { menu.getItem(it).itemId == id }
+        if (index < 0) return
+        val previous = lastTabIndex
+        lastTabIndex = index
+        if (previous < 0 || previous == index) return
+        val container = findViewById<View>(R.id.fragment_container)
+        var direction = if (index > previous) 1 else -1
+        if (container.layoutDirection == View.LAYOUT_DIRECTION_RTL) direction = -direction
+        container.animate().cancel()
+        container.translationX = direction * container.width * 0.25f
+        container.alpha = 0.2f
+        container.animate()
+            .translationX(0f)
+            .alpha(1f)
+            .setDuration(300L)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
     }
 
     private fun saveTab(id: Int) {

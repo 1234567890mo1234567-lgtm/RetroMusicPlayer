@@ -94,8 +94,9 @@ class DownloadQueueService : Service() {
                     } else {
                         getString(R.string.download_command_completed)
                     }
+                    // Keep a pause or cancel that arrived while the download was finishing
                     DownloadQueueStore.update(item.id) {
-                        it.copy(
+                        if (it.status != DownloadStatus.DOWNLOADING) it else it.copy(
                             status = DownloadStatus.COMPLETED,
                             progress = 100,
                             statusText = completionStatus
@@ -127,6 +128,8 @@ class DownloadQueueService : Service() {
         
          FFmpeg.getInstance().init(applicationContext)
          val request = createRequest(item, outputDirectory)
+        // Paused or cancelled while the tools were starting
+        if (DownloadQueueStore.get(item.id)?.status != DownloadStatus.DOWNLOADING) return 0
         YoutubeDL.getInstance().execute(request, PROCESS_PREFIX + item.id) { progress, eta, line ->
             val percent = progress.toInt().coerceIn(0, 100)
             DownloadQueueStore.update(item.id) {

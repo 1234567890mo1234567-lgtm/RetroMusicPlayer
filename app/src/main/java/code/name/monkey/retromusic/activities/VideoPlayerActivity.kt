@@ -25,6 +25,8 @@ import android.view.WindowInsetsController
 import android.view.WindowManager
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -42,9 +44,7 @@ class VideoPlayerActivity : AppCompatActivity() {
     private lateinit var binding: ActivityVideoPlayerBinding
     private var player: ExoPlayer? = null
     private var resumePosition = C.TIME_UNSET
-    private var hasSeekedToResumePosition = false
     private var isFullscreen = false
-    private var isInPictureInPictureMode = false
     private var resumeVideoOnReturn = false
     private var pausedMusicOnEntry = false
     private var videoUri: Uri? = null
@@ -69,6 +69,7 @@ class VideoPlayerActivity : AppCompatActivity() {
         val height = intent.getIntExtra(EXTRA_VIDEO_HEIGHT, 0)
 
         binding.videoTitle.text = title
+        setupTopBar()
         binding.backButton.setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         binding.fullscreenButton.setOnClickListener { toggleFullscreen() }
         binding.pipButton.setOnClickListener { enterPictureInPicture() }
@@ -91,20 +92,9 @@ class VideoPlayerActivity : AppCompatActivity() {
             binding.playerView.keepScreenOn = true
             binding.playerView.controllerShowTimeoutMs = 3000
             binding.playerView.showController()
-            exoPlayer.setMediaItem(MediaItem.fromUri(uri))
+            exoPlayer.setMediaItem(MediaItem.fromUri(uri), resumePosition.coerceAtLeast(0L))
             exoPlayer.repeatMode = Player.REPEAT_MODE_OFF
             exoPlayer.playWhenReady = true
-            exoPlayer.addListener(object : Player.Listener {
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (playbackState == Player.STATE_READY &&
-                        !hasSeekedToResumePosition &&
-                        resumePosition > 0
-                    ) {
-                        exoPlayer.seekTo(resumePosition)
-                        hasSeekedToResumePosition = true
-                    }
-                }
-            })
             exoPlayer.prepare()
             exoPlayer.play()
         }
@@ -124,6 +114,24 @@ class VideoPlayerActivity : AppCompatActivity() {
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
                     if (isLocked) setLocked(false) else finish()
+                }
+            }
+        )
+    }
+
+    private fun setupTopBar() {
+        val padding = (12 * resources.displayMetrics.density).toInt()
+        ViewCompat.setOnApplyWindowInsetsListener(binding.overlayControls) { view, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(padding + bars.left, padding + bars.top, padding + bars.right, padding)
+            insets
+        }
+        binding.playerView.setControllerVisibilityListener(
+            PlayerView.ControllerVisibilityListener { visibility ->
+                if (!isLocked && !isInPictureInPictureMode) {
+                    binding.overlayControls.visibility = visibility
                 }
             }
         )
@@ -273,9 +281,8 @@ class VideoPlayerActivity : AppCompatActivity() {
         saveResumePosition()
         videoUri = next
         resumePosition = getResumePosition(next)
-        hasSeekedToResumePosition = false
         binding.videoTitle.text = getVideoTitle(next)
-        exoPlayer.setMediaItem(MediaItem.fromUri(next))
+        exoPlayer.setMediaItem(MediaItem.fromUri(next), resumePosition.coerceAtLeast(0L))
         exoPlayer.prepare()
         exoPlayer.play()
         binding.playerView.translationY = step * binding.playerView.height.toFloat()
@@ -434,7 +441,6 @@ class VideoPlayerActivity : AppCompatActivity() {
         newConfig: android.content.res.Configuration
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        this.isInPictureInPictureMode = isInPictureInPictureMode
         binding.overlayControls.visibility =
             if (isInPictureInPictureMode || isLocked) View.GONE else View.VISIBLE
         binding.playerView.useController = !isInPictureInPictureMode && !isLocked
@@ -471,16 +477,18 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     private fun getVideoTitle(uri: Uri): String {
         val displayName = if (uri.scheme == "content") {
-            contentResolver.query(
-                uri,
-                arrayOf(OpenableColumns.DISPLAY_NAME),
-                null,
-                null,
-                null
-            )?.use { cursor ->
-                val nameColumn = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (nameColumn >= 0 && cursor.moveToFirst()) cursor.getString(nameColumn) else null
-            }
+            runCatching {
+                contentResolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    val nameColumn = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (nameColumn >= 0 && cursor.moveToFirst()) cursor.getString(nameColumn) else null
+                }
+            }.getOrNull()
         } else {
             uri.lastPathSegment
         }
@@ -495,7 +503,7 @@ class VideoPlayerActivity : AppCompatActivity() {
         val ratio = Rational(width.coerceAtLeast(1), height.coerceAtLeast(1))
         return when {
             ratio.toFloat() > 2.39f -> Rational(239, 100)
-            ratio.toFloat() < 0.418f -> Rational(418, 1000)
+            ratio.toFloat() < 100f / 239f -> Rational(100, 239)
             else -> ratio
         }
     }
@@ -509,21 +517,10 @@ class VideoPlayerActivity : AppCompatActivity() {
         }
     }
 
-    override fun onPause() {
-        saveResumePosition()
-        if (!isInPictureInPictureMode) {
-            resumeVideoOnReturn = player?.isPlaying == true
-            if (resumeVideoOnReturn) {
-                player?.pause()
-            }
-        }
-        super.onPause()
-    }
-
-    override fun onResume() {
-        super.onResume()
+    // Pause in onStop, not onPause: the activity is paused but still visible in picture-in-picture
+    override fun onStart() {
+        super.onStart()
         if (resumeVideoOnReturn) {
-            player?.playWhenReady = true
             player?.play()
             resumeVideoOnReturn = false
         }
@@ -531,9 +528,8 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     override fun onStop() {
         saveResumePosition()
-        if (!isInPictureInPictureMode) {
-            player?.pause()
-        }
+        resumeVideoOnReturn = player?.playWhenReady == true
+        player?.pause()
         super.onStop()
     }
 

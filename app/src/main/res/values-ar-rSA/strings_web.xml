@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="web_tab">الويب</string>
-    <string name="web_address_hint">ابحث أو اكتب رابط</string>
-    <string name="web_back">رجوع</string>
-    <string name="web_forward">تقديم</string>
+    <string name="web_home">المواقع</string>
     <string name="web_refresh">تحديث</string>
-    <string name="web_bookmark">حفظ الصفحة</string>
-    <string name="web_bookmarks">المحفوظات</string>
-    <string name="web_bookmarks_empty">لا توجد صفحات محفوظة</string>
-    <string name="web_remove_bookmark">حذف الصفحة المحفوظة؟</string>
-    <string name="web_bookmark_saved">تم حفظ الصفحة</string>
-    <string name="web_bookmark_removed">تم حذف الصفحة</string>
+    <string name="web_download">تحميل</string>
+    <string name="web_download_image">تحميل الصورة</string>
+    <string name="web_download_link">تحميل الفيديو من الرابط</string>
+    <string name="web_download_started">بدأ التحميل</string>
+    <string name="web_download_failed">تعذر تحميل هذا الملف</string>
 </resources>

@@ -54,7 +54,7 @@ class VideoAdapter(
 
         fun bind(video: Video) {
             val context = binding.root.context
-            binding.title.text = video.title
+            binding.title.text = video.title.replace(SOCIAL_STATS_PREFIX, "").ifBlank { video.title }
             binding.subtitle.text = buildSubtitle(context, video)
 
             if (video.duration > 0L) {
@@ -102,6 +102,9 @@ class VideoAdapter(
     }
 
     companion object {
+        // "60K views · 780 reactions | " that social sites put in front of video titles
+        private val SOCIAL_STATS_PREFIX =
+            Regex("^[\\d.,]+[KMB]? views\\s*·\\s*[\\d.,]+[KMB]? reactions\\s*[|｜]\\s*")
         private const val MENU_PLAY = 1
         private const val MENU_SHARE = 2
         private const val MENU_DETAILS = 3

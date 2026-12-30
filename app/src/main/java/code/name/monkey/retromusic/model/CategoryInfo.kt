@@ -39,7 +39,7 @@ data class CategoryInfo(
         Folder(R.id.action_folder, R.string.folders, R.drawable.asld_folder),
         Videos(R.id.action_video, R.string.videos, R.drawable.ic_video_library),
         Terminal(R.id.action_terminal, R.string.ytdlp_terminal, R.drawable.ic_download),
-        Web(R.id.action_web, R.string.web_tab, R.drawable.ic_language),
+        Web(R.id.action_web, R.string.web_tab, R.drawable.ic_web_globe),
         Search(R.id.action_search, R.string.action_search, R.drawable.ic_search);
     }
 }
