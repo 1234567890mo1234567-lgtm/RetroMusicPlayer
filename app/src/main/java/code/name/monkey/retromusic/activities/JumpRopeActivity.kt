@@ -92,6 +92,7 @@ class JumpRopeActivity : AppCompatActivity() {
         preview.controller = controller
     }
 
+    @androidx.annotation.OptIn(androidx.camera.core.ExperimentalGetImage::class)
     private fun analyze(proxy: ImageProxy) {
         val image = proxy.image
         if (image == null) {

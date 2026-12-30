@@ -13,7 +13,7 @@ object Shell {
 
     fun handles(command: String): Boolean {
         val first = command.trim().substringBefore(' ')
-        return command.isNotBlank() && first != "yt-dlp" && !first.startsWith("http")
+        return command.isNotBlank() && first != "yt-dlp" && !first.startsWith("-") && !first.startsWith("http")
     }
 
     fun run(context: Context, command: String, onLine: (String) -> Unit, onDone: (String) -> Unit) {
