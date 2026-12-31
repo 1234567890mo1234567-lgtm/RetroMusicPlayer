@@ -8,19 +8,22 @@ package code.name.monkey.retromusic.downloads
 
 import android.content.Context
 import android.content.Intent
-import androidx.lifecycle.LifecycleOwner
 import android.view.View
+import android.view.animation.DecelerateInterpolator
+import androidx.core.content.ContextCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.DefaultItemAnimator
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.transition.AutoTransition
+import androidx.transition.TransitionManager
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.adapter.downloads.DownloadQueueAdapter
 import code.name.monkey.retromusic.databinding.ActivityDownloadQueueBinding
-import code.name.monkey.retromusic.downloads.DownloadQueueService
-import code.name.monkey.retromusic.downloads.DownloadQueueStore
-import code.name.monkey.retromusic.downloads.DownloadStatus
+import code.name.monkey.retromusic.extensions.attachLiquidGlassPress
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
@@ -40,15 +43,34 @@ class DownloadsScreen(
         )
         binding.downloadList.layoutManager = LinearLayoutManager(context)
         binding.downloadList.adapter = adapter
+        (binding.downloadList.itemAnimator as? DefaultItemAnimator)?.apply {
+            // Avoid full-card flicker on GPU-friendly progress ticks while keeping smooth removals
+            supportsChangeAnimations = false
+            removeDuration = 220L
+            addDuration = 240L
+            moveDuration = 220L
+        }
 
+        binding.openFolder.attachLiquidGlassPress(0.94f)
+        binding.clearFinished.attachLiquidGlassPress(0.94f)
         binding.openFolder.setOnClickListener {
             runCatching {
                 context.startActivity(Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS))
             }
         }
         binding.clearFinished.setOnClickListener { DownloadQueueStore.clearFinished() }
+
         val filter = MutableStateFlow(R.id.filterAll)
-        binding.filters.setOnCheckedChangeListener { _, id -> filter.value = id }
+        binding.filters.setOnCheckedChangeListener { _, id ->
+            TransitionManager.beginDelayedTransition(
+                binding.filters,
+                AutoTransition().apply {
+                    duration = 200L
+                    interpolator = DecelerateInterpolator()
+                }
+            )
+            filter.value = id
+        }
 
         val prefs = context.getSharedPreferences("retro_plus_download_options", Context.MODE_PRIVATE)
         binding.wifiOnly.isChecked = prefs.getBoolean("wifi_only", false)
@@ -63,12 +85,50 @@ class DownloadsScreen(
                 combine(DownloadQueueStore.items, filter, query, ::Triple)
                     .collect { (items, id, text) ->
                         fun count(vararg s: DownloadStatus) = items.count { it.status in s }
+                        val activeCount = count(DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED)
+                        val pausedCount = count(DownloadStatus.PAUSED)
+                        val doneCount = count(DownloadStatus.COMPLETED)
+                        val failedCount = count(DownloadStatus.FAILED)
+                        val telegramCount = items.count { DownloadQueueAdapter.isTelegram(it.url) }
+
                         binding.summary.text = context.getString(
-                            R.string.download_summary,
-                            count(DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED),
-                            count(DownloadStatus.COMPLETED),
-                            count(DownloadStatus.FAILED)
+                            R.string.download_summary_detailed,
+                            activeCount,
+                            pausedCount,
+                            doneCount,
+                            failedCount
                         )
+                        binding.filterAll.text = context.getString(
+                            R.string.download_count_chip,
+                            context.getString(R.string.download_filter_all),
+                            items.size
+                        )
+                        binding.filterActive.text = context.getString(
+                            R.string.download_count_chip,
+                            context.getString(R.string.download_filter_active),
+                            activeCount
+                        )
+                        binding.filterPaused.text = context.getString(
+                            R.string.download_count_chip,
+                            context.getString(R.string.download_filter_paused),
+                            pausedCount
+                        )
+                        binding.filterCompleted.text = context.getString(
+                            R.string.download_count_chip,
+                            context.getString(R.string.download_filter_completed),
+                            doneCount
+                        )
+                        binding.filterFailed.text = context.getString(
+                            R.string.download_count_chip,
+                            context.getString(R.string.download_filter_failed),
+                            failedCount
+                        )
+                        binding.filterTelegram.text = context.getString(
+                            R.string.download_count_chip,
+                            context.getString(R.string.download_filter_telegram),
+                            telegramCount
+                        )
+
                         val shown = items.filter {
                             when (id) {
                                 R.id.filterActive -> it.status == DownloadStatus.DOWNLOADING ||
@@ -98,6 +158,6 @@ class DownloadsScreen(
             this.action = action
             if (id != null) putExtra(DownloadQueueService.EXTRA_ID, id)
         }
-        androidx.core.content.ContextCompat.startForegroundService(context, intent)
+        ContextCompat.startForegroundService(context, intent)
     }
 }

@@ -3,9 +3,18 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/black"
+    android:background="@drawable/bg_ios_space"
     android:keepScreenOn="true">
 
+    <!-- TikTok-style vertical ViewPager2 with spring PageTransformer -->
+    <androidx.viewpager2.widget.ViewPager2
+        android:id="@+id/videoPager"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:overScrollMode="always" />
+
+    <!-- Single PlayerView instance: reparented cleanly into the active ViewPager2 page -->
     <androidx.media3.ui.PlayerView
         android:id="@+id/playerView"
         android:layout_width="match_parent"
@@ -20,19 +29,23 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="top"
-        android:background="#66000000"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_ios_capsule_dock"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:padding="12dp">
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="4dp">
 
         <ImageButton
             android:id="@+id/backButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/back"
-            android:padding="12dp"
-            android:src="@drawable/ic_arrow_back" />
+            android:padding="10dp"
+            android:src="@drawable/ic_arrow_back"
+            app:tint="@color/ios_text_primary" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/videoTitle"
@@ -42,34 +55,40 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:paddingHorizontal="8dp"
+            android:textAlignment="viewStart"
             android:textAppearance="@style/TextViewSubtitle1"
-            android:textColor="@android:color/white" />
+            android:textColor="@color/ios_text_primary" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/speedButton"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="48dp"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_ios_glass_pill"
             android:minWidth="48dp"
+            android:paddingHorizontal="10dp"
             android:text="1×"
-            android:textColor="@android:color/white" />
+            android:textColor="@color/ios_accent_cyan"
+            android:textSize="12sp" />
 
         <ImageButton
             android:id="@+id/pipButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/video_picture_in_picture"
-            android:padding="12dp"
-            android:src="@drawable/ic_picture_in_picture" />
+            android:padding="10dp"
+            android:src="@drawable/ic_picture_in_picture"
+            app:tint="@color/ios_text_primary" />
 
         <ImageButton
             android:id="@+id/fullscreenButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/video_fullscreen"
-            android:padding="12dp"
-            android:src="@drawable/ic_fullscreen" />
+            android:padding="10dp"
+            android:src="@drawable/ic_fullscreen"
+            app:tint="@color/ios_text_primary" />
     </LinearLayout>
 </FrameLayout>

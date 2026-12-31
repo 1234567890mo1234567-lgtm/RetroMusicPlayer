@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="glass_fill">#73000000</color>
-    <color name="glass_stroke">#33FFFFFF</color>
-    <color name="glass_scrim">#66000000</color>
+    <color name="glass_fill">#A6121622</color>
+    <color name="glass_stroke">#2EFFFFFF</color>
+    <color name="glass_scrim">#730B0E17</color>
 </resources>

@@ -1,28 +1,48 @@
 package code.name.monkey.retromusic.downloads
 
+import android.app.ActivityManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
+import android.net.TrafficStats
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
+import android.view.LayoutInflater
+import android.view.ViewGroup
+import android.widget.Toast
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.DownloadActivity
+import code.name.monkey.retromusic.databinding.ItemTerminalLogCardBinding
+import code.name.monkey.retromusic.extensions.attachLiquidGlassPress
+import code.name.monkey.retromusic.extensions.slideUpStaggered
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.json.JSONArray
+import java.io.File
 
 /** Shared by the terminal tab and the terminal activity. */
 object TerminalOutput {
+
+    data class Metrics(
+        val cpuLabel: String,
+        val ramLabel: String,
+        val netLabel: String,
+    )
+
+    private var lastRxBytes: Long = -1L
+    private var lastRxTimeMs: Long = 0L
+
     fun colorize(text: CharSequence): CharSequence {
         val result = SpannableStringBuilder()
         text.lineSequence().forEach { line ->
             val color = when {
-                line.startsWith("$ ") -> "#C4A7FF"
-                line.startsWith("ERROR") -> "#FF7B7B"
-                line.startsWith("WARNING") -> "#FFCB6B"
-                line.startsWith("[download]") -> "#5EE6FF"
+                line.startsWith("$ ") -> "#B89EFF"
+                line.startsWith("ERROR") -> "#FF5C6C"
+                line.startsWith("WARNING") -> "#FFB340"
+                line.startsWith("[download]") -> "#3DDCFF"
                 else -> null
             }
             val start = result.length
@@ -35,6 +55,86 @@ object TerminalOutput {
             }
         }
         return result
+    }
+
+    /** Lightweight device telemetry safe on SELinux-restricted Android versions. */
+    fun readMetrics(context: Context): Metrics {
+        val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        val cpuLabel = runCatching {
+            val load = File("/proc/loadavg").readText().trim().substringBefore(' ').toFloatOrNull()
+            if (load != null) {
+                val pct = ((load / cores) * 100f).toInt().coerceIn(0, 100)
+                "$pct%"
+            } else {
+                "${cores}c"
+            }
+        }.getOrDefault("${cores}c")
+
+        val ramLabel = runCatching {
+            val am = context.getSystemService(ActivityManager::class.java)
+            val info = ActivityManager.MemoryInfo()
+            am.getMemoryInfo(info)
+            val total = info.totalMem.coerceAtLeast(1L)
+            val usedPct = (((total - info.availMem) * 100L) / total).toInt().coerceIn(0, 100)
+            "$usedPct%"
+        }.getOrDefault("--")
+
+        val now = System.currentTimeMillis()
+        val rx = TrafficStats.getTotalRxBytes()
+        val netLabel = if (rx != TrafficStats.UNSUPPORTED.toLong() && rx >= 0L) {
+            val rateKb = if (lastRxBytes >= 0L && now > lastRxTimeMs) {
+                val deltaBytes = (rx - lastRxBytes).coerceAtLeast(0L)
+                val deltaSec = (now - lastRxTimeMs) / 1000.0
+                (deltaBytes / 1024.0 / deltaSec)
+            } else {
+                0.0
+            }
+            lastRxBytes = rx
+            lastRxTimeMs = now
+            if (rateKb >= 1024.0) String.format("%.1f MB/s", rateKb / 1024.0)
+            else String.format("%.0f KB/s", rateKb)
+        } else {
+            "--"
+        }
+
+        return Metrics(cpuLabel = cpuLabel, ramLabel = ramLabel, netLabel = netLabel)
+    }
+
+    /** Adds a sleek frosted command status card with Copy & Re-run pills. */
+    fun addLogCard(
+        container: ViewGroup,
+        command: String,
+        badgeText: String,
+        badgeColorHex: String,
+        index: Int,
+        onRerun: (String) -> Unit,
+    ) {
+        val context = container.context
+        val cardBinding = ItemTerminalLogCardBinding.inflate(
+            LayoutInflater.from(context),
+            container,
+            false
+        )
+        val color = Color.parseColor(badgeColorHex)
+        cardBinding.cardBadge.text = badgeText
+        cardBinding.cardBadge.setTextColor(color)
+        cardBinding.cardBadge.backgroundTintList = ColorStateList.valueOf(
+            Color.argb(44, Color.red(color), Color.green(color), Color.blue(color))
+        )
+        cardBinding.cardCommand.text = "$ $command"
+        cardBinding.cardCopy.attachLiquidGlassPress(0.94f)
+        cardBinding.cardRerun.attachLiquidGlassPress(0.94f)
+        cardBinding.cardCopy.setOnClickListener {
+            copy(context, command)
+            Toast.makeText(context, R.string.terminal_copy, Toast.LENGTH_SHORT).show()
+        }
+        cardBinding.cardRerun.setOnClickListener { onRerun(command) }
+
+        while (container.childCount >= 6) {
+            container.removeViewAt(0)
+        }
+        container.addView(cardBinding.root)
+        cardBinding.root.slideUpStaggered(index.coerceAtMost(4))
     }
 
     private const val PREFERENCES = "retro_plus_terminal"
@@ -80,11 +180,11 @@ object TerminalOutput {
             .show()
     }
 
-    /** Picking an entry only fills the input; the user still presses Run. */
+    /** Picking an entry fills the input; Clear never wipes this persisted history. */
     fun showHistory(context: Context, onPick: (String) -> Unit) {
         val items = history(context)
         if (items.isEmpty()) {
-            android.widget.Toast.makeText(context, R.string.terminal_no_history, android.widget.Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, R.string.terminal_no_history, Toast.LENGTH_SHORT).show()
             return
         }
         MaterialAlertDialogBuilder(context)

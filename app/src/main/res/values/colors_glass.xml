@@ -3,4 +3,21 @@
     <color name="glass_fill">#8CFFFFFF</color>
     <color name="glass_stroke">#B3FFFFFF</color>
     <color name="glass_scrim">#66FFFFFF</color>
+
+    <!-- iOS Dark Frosted-Glass Tokens -->
+    <color name="ios_space_top">#FF0B0E17</color>
+    <color name="ios_space_bottom">#FF121622</color>
+    <color name="ios_glass_surface">#1AFFFFFF</color>
+    <color name="ios_glass_surface_strong">#D9121622</color>
+    <color name="ios_glass_border">#2EFFFFFF</color>
+    <color name="ios_glass_border_strong">#47FFFFFF</color>
+    <color name="ios_accent_cyan">#FF3DDCFF</color>
+    <color name="ios_accent_blue">#FF4C8DFF</color>
+    <color name="ios_accent_emerald">#FF32D787</color>
+    <color name="ios_accent_amber">#FFFFB340</color>
+    <color name="ios_accent_red">#FFFF5C6C</color>
+    <color name="ios_accent_lavender">#FFB89EFF</color>
+    <color name="ios_text_primary">#FFF4F7FC</color>
+    <color name="ios_text_secondary">#FFB0B8D0</color>
+    <color name="ios_track_bg">#2EFFFFFF</color>
 </resources>

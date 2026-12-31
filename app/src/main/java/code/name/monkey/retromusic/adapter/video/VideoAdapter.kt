@@ -25,6 +25,7 @@ import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ItemVideoBinding
+import code.name.monkey.retromusic.extensions.attachLiquidGlassPress
 import code.name.monkey.retromusic.model.Video
 import com.bumptech.glide.Glide
 import java.util.Locale
@@ -74,6 +75,7 @@ class VideoAdapter(
             binding.root.setOnClickListener {
                 onVideoClick(video)
             }
+            binding.root.attachLiquidGlassPress(0.95f)
             binding.menu.setOnClickListener { anchor ->
                 val popup = PopupMenu(context, anchor)
                 popup.menu.add(0, MENU_PLAY, 0, R.string.play_video)

@@ -11,15 +11,20 @@
 package code.name.monkey.retromusic.activities
 
 import android.app.PictureInPictureParams
+import android.content.ContentUris
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Rational
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
@@ -27,19 +32,39 @@ import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager2.widget.ViewPager2
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityVideoPlayerBinding
+import code.name.monkey.retromusic.databinding.ItemVideoPagerBinding
+import code.name.monkey.retromusic.extensions.VerticalSpringPageTransformer
+import code.name.monkey.retromusic.extensions.attachLiquidGlassPress
+import code.name.monkey.retromusic.extensions.fadeToggle
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
+import com.bumptech.glide.Glide
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 class VideoPlayerActivity : AppCompatActivity() {
+
+    private data class FeedVideo(
+        val uri: Uri,
+        val title: String,
+        val width: Int,
+        val height: Int,
+    )
 
     private lateinit var binding: ActivityVideoPlayerBinding
     private var player: ExoPlayer? = null
@@ -48,10 +73,28 @@ class VideoPlayerActivity : AppCompatActivity() {
     private var resumeVideoOnReturn = false
     private var pausedMusicOnEntry = false
     private var videoUri: Uri? = null
+    private var currentWidth = 16
+    private var currentHeight = 9
     private var isLocked = false
     private var hint: android.widget.Toast? = null
-    private val playlist: List<Uri> by lazy { loadPlaylist() }
+    private val feedVideos = mutableListOf<FeedVideo>()
+    private var currentPagerPosition = 0
+    private lateinit var pagerAdapter: VideoFeedAdapter
     private val sleepTask = Runnable { player?.pause() }
+
+    private val pageChangeCallback = object : ViewPager2.OnPageChangeCallback() {
+        override fun onPageSelected(position: Int) {
+            if (position !in feedVideos.indices) return
+            val target = feedVideos[position]
+            val changedVideo = target.uri != videoUri
+            currentPagerPosition = position
+            if (changedVideo) {
+                saveResumePosition()
+                playVideo(target, updateTitle = true)
+            }
+            binding.videoPager.post { attachPlayerToPosition(position) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,8 +108,8 @@ class VideoPlayerActivity : AppCompatActivity() {
             ?.takeIf { it.isNotBlank() }
             ?: uri?.let(::getVideoTitle)
             ?: getString(R.string.videos)
-        val width = intent.getIntExtra(EXTRA_VIDEO_WIDTH, 0)
-        val height = intent.getIntExtra(EXTRA_VIDEO_HEIGHT, 0)
+        currentWidth = intent.getIntExtra(EXTRA_VIDEO_WIDTH, 16).coerceAtLeast(1)
+        currentHeight = intent.getIntExtra(EXTRA_VIDEO_HEIGHT, 9).coerceAtLeast(1)
 
         binding.videoTitle.text = title
         setupTopBar()
@@ -74,6 +117,10 @@ class VideoPlayerActivity : AppCompatActivity() {
         binding.fullscreenButton.setOnClickListener { toggleFullscreen() }
         binding.pipButton.setOnClickListener { enterPictureInPicture() }
         binding.speedButton.setOnClickListener { showOptionsMenu() }
+        binding.backButton.attachLiquidGlassPress(0.92f)
+        binding.speedButton.attachLiquidGlassPress(0.94f)
+        binding.pipButton.attachLiquidGlassPress(0.92f)
+        binding.fullscreenButton.attachLiquidGlassPress(0.92f)
         setupGestures()
 
         if (uri == null) {
@@ -86,28 +133,33 @@ class VideoPlayerActivity : AppCompatActivity() {
             MusicPlayerRemote.pauseSong()
         }
 
-        resumePosition = getResumePosition(uri)
-        player = ExoPlayer.Builder(this).build().also { exoPlayer ->
-            binding.playerView.player = exoPlayer
-            binding.playerView.keepScreenOn = true
-            binding.playerView.controllerShowTimeoutMs = 3000
-            binding.playerView.showController()
-            exoPlayer.setMediaItem(MediaItem.fromUri(uri), resumePosition.coerceAtLeast(0L))
-            exoPlayer.repeatMode = Player.REPEAT_MODE_OFF
-            exoPlayer.playWhenReady = true
-            exoPlayer.prepare()
-            exoPlayer.play()
-        }
+        val initialItem = FeedVideo(uri, title, currentWidth, currentHeight)
+        feedVideos.add(initialItem)
 
-        val aspectWidth = if (width > 0) width else 16
-        val aspectHeight = if (height > 0) height else 9
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            setPictureInPictureParams(
-                PictureInPictureParams.Builder()
-                    .setAspectRatio(createPipAspectRatio(aspectWidth, aspectHeight))
-                    .build()
-            )
-        }
+        val audioAttributes = AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
+            .build()
+
+        resumePosition = getResumePosition(uri)
+        player = ExoPlayer.Builder(this)
+            .setAudioAttributes(audioAttributes, true)
+            .build()
+            .also { exoPlayer ->
+                binding.playerView.player = exoPlayer
+                binding.playerView.keepScreenOn = true
+                binding.playerView.controllerShowTimeoutMs = 3000
+                binding.playerView.showController()
+                exoPlayer.setMediaItem(MediaItem.fromUri(uri), resumePosition.coerceAtLeast(0L))
+                exoPlayer.repeatMode = Player.REPEAT_MODE_OFF
+                exoPlayer.playWhenReady = true
+                exoPlayer.prepare()
+                exoPlayer.play()
+            }
+
+        setupPager()
+        loadPlaylistAsync(initialItem)
+        updatePipParams(currentWidth, currentHeight)
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -119,19 +171,159 @@ class VideoPlayerActivity : AppCompatActivity() {
         )
     }
 
+    private fun setupPager() {
+        pagerAdapter = VideoFeedAdapter()
+        binding.videoPager.apply {
+            adapter = pagerAdapter
+            orientation = ViewPager2.ORIENTATION_VERTICAL
+            offscreenPageLimit = 1
+            isUserInputEnabled = !isLocked && isPortrait()
+            setPageTransformer(VerticalSpringPageTransformer())
+            registerOnPageChangeCallback(pageChangeCallback)
+            post { attachPlayerToPosition(currentPagerPosition) }
+        }
+    }
+
+    private fun loadPlaylistAsync(initialItem: FeedVideo) {
+        lifecycleScope.launch {
+            val loaded = withContext(Dispatchers.IO) { queryPlaylistVideos() }
+            if (loaded.isEmpty()) return@launch
+            val currentId = initialItem.uri.lastPathSegment
+            val matchIndex = loaded.indexOfFirst {
+                it.uri == initialItem.uri || (currentId != null && it.uri.lastPathSegment == currentId)
+            }
+            val finalList = if (matchIndex >= 0) {
+                loaded
+            } else {
+                listOf(initialItem) + loaded
+            }
+            val targetIndex = if (matchIndex >= 0) matchIndex else 0
+            feedVideos.clear()
+            feedVideos.addAll(finalList)
+            currentPagerPosition = targetIndex
+            pagerAdapter.notifyDataSetChanged()
+            binding.videoPager.setCurrentItem(targetIndex, false)
+            binding.videoPager.post { attachPlayerToPosition(targetIndex) }
+        }
+    }
+
+    private fun queryPlaylistVideos(): List<FeedVideo> = runCatching {
+        val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        val videos = mutableListOf<FeedVideo>()
+        val projection = arrayOf(
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.TITLE,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.WIDTH,
+            MediaStore.Video.Media.HEIGHT,
+        )
+        contentResolver.query(
+            collection,
+            projection,
+            null,
+            null,
+            MediaStore.Video.Media.DATE_ADDED + " DESC"
+        )?.use { cursor ->
+            val idCol = cursor.getColumnIndex(MediaStore.Video.Media._ID)
+            val titleCol = cursor.getColumnIndex(MediaStore.Video.Media.TITLE)
+            val nameCol = cursor.getColumnIndex(MediaStore.Video.Media.DISPLAY_NAME)
+            val widthCol = cursor.getColumnIndex(MediaStore.Video.Media.WIDTH)
+            val heightCol = cursor.getColumnIndex(MediaStore.Video.Media.HEIGHT)
+            if (idCol < 0) return@use
+            while (cursor.moveToNext()) {
+                val id = cursor.getLong(idCol)
+                val uri = ContentUris.withAppendedId(collection, id)
+                val rawTitle = if (titleCol >= 0) cursor.getString(titleCol) else null
+                val displayName = if (nameCol >= 0) cursor.getString(nameCol) else null
+                val title = rawTitle?.takeIf { it.isNotBlank() }
+                    ?: displayName?.substringBeforeLast('.')?.takeIf { it.isNotBlank() }
+                    ?: getString(R.string.videos)
+                val w = if (widthCol >= 0) cursor.getInt(widthCol).coerceAtLeast(1) else 16
+                val h = if (heightCol >= 0) cursor.getInt(heightCol).coerceAtLeast(1) else 9
+                videos.add(FeedVideo(uri, title, w, h))
+            }
+        }
+        videos
+    }.getOrDefault(emptyList())
+
+    private fun attachPlayerToPosition(position: Int) {
+        val recycler = binding.videoPager.getChildAt(0) as? RecyclerView ?: return
+        val holder = recycler.findViewHolderForAdapterPosition(position) as? VideoFeedAdapter.Holder
+            ?: return
+        val playerView = binding.playerView
+        if (playerView.parent === holder.binding.playerContainer) return
+        (playerView.parent as? ViewGroup)?.removeView(playerView)
+        holder.binding.playerContainer.addView(
+            playerView,
+            ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        )
+    }
+
+    private fun playVideo(target: FeedVideo, updateTitle: Boolean) {
+        val exoPlayer = player ?: return
+        videoUri = target.uri
+        currentWidth = target.width.coerceAtLeast(1)
+        currentHeight = target.height.coerceAtLeast(1)
+        resumePosition = getResumePosition(target.uri)
+        if (updateTitle) {
+            binding.videoTitle.text = target.title
+        }
+        updatePipParams(currentWidth, currentHeight)
+        // Single ExoPlayer instance guarantees no audio overlap across vertical swipes
+        exoPlayer.setMediaItem(MediaItem.fromUri(target.uri), resumePosition.coerceAtLeast(0L))
+        exoPlayer.prepare()
+        exoPlayer.play()
+    }
+
+    private inner class VideoFeedAdapter : RecyclerView.Adapter<VideoFeedAdapter.Holder>() {
+        inner class Holder(val binding: ItemVideoPagerBinding) :
+            RecyclerView.ViewHolder(binding.root)
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder =
+            Holder(ItemVideoPagerBinding.inflate(LayoutInflater.from(parent.context), parent, false))
+
+        override fun getItemCount(): Int = feedVideos.size
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            val item = feedVideos[position]
+            holder.binding.pageTitle.text = item.title
+            holder.binding.pageCounter.text =
+                getString(R.string.video_counter, position + 1, feedVideos.size)
+            holder.binding.pageCounter.isVisible = feedVideos.size > 1 && !isInPictureInPictureMode
+            holder.binding.pageTitle.isVisible = !isInPictureInPictureMode
+            Glide.with(holder.binding.pageThumbnail)
+                .load(item.uri)
+                .centerCrop()
+                .into(holder.binding.pageThumbnail)
+            if (position == currentPagerPosition) {
+                holder.binding.root.post {
+                    if (position == currentPagerPosition) attachPlayerToPosition(position)
+                }
+            }
+        }
+    }
+
     private fun setupTopBar() {
-        val padding = (12 * resources.displayMetrics.density).toInt()
+        val padding = (10 * resources.displayMetrics.density).toInt()
         ViewCompat.setOnApplyWindowInsetsListener(binding.overlayControls) { view, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            view.setPadding(padding + bars.left, padding + bars.top, padding + bars.right, padding)
+            (view.layoutParams as? ViewGroup.MarginLayoutParams)?.apply {
+                topMargin = padding + bars.top
+                leftMargin = padding + bars.left
+                rightMargin = padding + bars.right
+                view.layoutParams = this
+            }
             insets
         }
         binding.playerView.setControllerVisibilityListener(
             PlayerView.ControllerVisibilityListener { visibility ->
                 if (!isLocked && !isInPictureInPictureMode) {
-                    binding.overlayControls.visibility = visibility
+                    binding.overlayControls.fadeToggle(visibility == View.VISIBLE, 180L)
                 }
             }
         )
@@ -186,25 +378,6 @@ class VideoPlayerActivity : AppCompatActivity() {
                     return true
                 }
 
-                override fun onFling(
-                    e1: android.view.MotionEvent?,
-                    e2: android.view.MotionEvent,
-                    velocityX: Float,
-                    velocityY: Float
-                ): Boolean {
-                    val start = e1 ?: return false
-                    val dx = e2.x - start.x
-                    val dy = e2.y - start.y
-                    if (isLocked || !isPortrait() ||
-                        kotlin.math.abs(dy) < kotlin.math.abs(dx) ||
-                        kotlin.math.abs(dy) < binding.playerView.height / 8
-                    ) {
-                        return false
-                    }
-                    playAdjacent(if (dy < 0) 1 else -1)
-                    return true
-                }
-
                 override fun onScroll(
                     e1: android.view.MotionEvent?,
                     e2: android.view.MotionEvent,
@@ -249,45 +422,7 @@ class VideoPlayerActivity : AppCompatActivity() {
     }
 
     private fun isPortrait(): Boolean =
-        resources.configuration.orientation ==
-            android.content.res.Configuration.ORIENTATION_PORTRAIT
-
-    private fun loadPlaylist(): List<Uri> = runCatching {
-        val collection = android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-        val videos = mutableListOf<Uri>()
-        contentResolver.query(
-            collection,
-            arrayOf(android.provider.MediaStore.Video.Media._ID),
-            null,
-            null,
-            android.provider.MediaStore.Video.Media.DATE_ADDED + " DESC"
-        )?.use { cursor ->
-            while (cursor.moveToNext()) {
-                videos.add(android.content.ContentUris.withAppendedId(collection, cursor.getLong(0)))
-            }
-        }
-        videos
-    }.getOrDefault(emptyList())
-
-    private fun playAdjacent(step: Int) {
-        val exoPlayer = player ?: return
-        val currentId = videoUri?.lastPathSegment
-        val index = playlist.indexOfFirst { it.lastPathSegment == currentId }
-        val next = if (index >= 0) playlist.getOrNull(index + step) else null
-        if (next == null) {
-            showHint("مفيش فيديو تاني")
-            return
-        }
-        saveResumePosition()
-        videoUri = next
-        resumePosition = getResumePosition(next)
-        binding.videoTitle.text = getVideoTitle(next)
-        exoPlayer.setMediaItem(MediaItem.fromUri(next), resumePosition.coerceAtLeast(0L))
-        exoPlayer.prepare()
-        exoPlayer.play()
-        binding.playerView.translationY = step * binding.playerView.height.toFloat()
-        binding.playerView.animate().translationY(0f).setDuration(250L).start()
-    }
+        resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
     private fun showHint(text: String) {
         hint?.cancel()
@@ -327,8 +462,7 @@ class VideoPlayerActivity : AppCompatActivity() {
     }
 
     private fun rotateScreen() {
-        val landscape = resources.configuration.orientation ==
-            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val landscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         requestedOrientation = if (landscape) {
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
         } else {
@@ -351,7 +485,8 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     private fun setLocked(locked: Boolean) {
         isLocked = locked
-        binding.overlayControls.visibility = if (locked) View.GONE else View.VISIBLE
+        binding.videoPager.isUserInputEnabled = !locked && isPortrait()
+        binding.overlayControls.fadeToggle(!locked, 180L)
         binding.playerView.useController = !locked
         if (locked) {
             binding.playerView.hideController()
@@ -391,6 +526,12 @@ class VideoPlayerActivity : AppCompatActivity() {
             exitImmersiveMode()
             binding.fullscreenButton.setImageResource(R.drawable.ic_fullscreen)
         }
+        binding.videoPager.isUserInputEnabled = !isLocked && !isFullscreen && isPortrait()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        binding.videoPager.isUserInputEnabled = !isLocked && isPortrait()
     }
 
     private fun enterImmersiveMode() {
@@ -422,13 +563,11 @@ class VideoPlayerActivity : AppCompatActivity() {
         }
     }
 
-    private fun enterPictureInPicture() {
+    private fun updatePipParams(width: Int, height: Int) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
         ) {
-            val width = intent.getIntExtra(EXTRA_VIDEO_WIDTH, 16).coerceAtLeast(1)
-            val height = intent.getIntExtra(EXTRA_VIDEO_HEIGHT, 9).coerceAtLeast(1)
-            enterPictureInPictureMode(
+            setPictureInPictureParams(
                 PictureInPictureParams.Builder()
                     .setAspectRatio(createPipAspectRatio(width, height))
                     .build()
@@ -436,14 +575,27 @@ class VideoPlayerActivity : AppCompatActivity() {
         }
     }
 
+    private fun enterPictureInPicture() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
+        ) {
+            enterPictureInPictureMode(
+                PictureInPictureParams.Builder()
+                    .setAspectRatio(createPipAspectRatio(currentWidth, currentHeight))
+                    .build()
+            )
+        }
+    }
+
     override fun onPictureInPictureModeChanged(
         isInPictureInPictureMode: Boolean,
-        newConfig: android.content.res.Configuration
+        newConfig: Configuration
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         binding.overlayControls.visibility =
             if (isInPictureInPictureMode || isLocked) View.GONE else View.VISIBLE
         binding.playerView.useController = !isInPictureInPictureMode && !isLocked
+        pagerAdapter.notifyItemChanged(currentPagerPosition)
     }
 
     override fun onUserLeaveHint() {
@@ -473,7 +625,7 @@ class VideoPlayerActivity : AppCompatActivity() {
         }
     }
 
-    private fun resumeKey(uri: Uri): String = "video_position:${uri}"
+    private fun resumeKey(uri: Uri): String = "video_position:$uri"
 
     private fun getVideoTitle(uri: Uri): String {
         val displayName = if (uri.scheme == "content") {
@@ -535,6 +687,7 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         saveResumePosition()
+        binding.videoPager.unregisterOnPageChangeCallback(pageChangeCallback)
         binding.root.removeCallbacks(sleepTask)
         binding.playerView.player = null
         player?.release()

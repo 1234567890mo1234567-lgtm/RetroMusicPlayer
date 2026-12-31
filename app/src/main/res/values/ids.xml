@@ -9,6 +9,7 @@
     <item name="action_downloads" type="id" />
     <item name="action_web" type="id" />
     <item name="glass_drift" type="id" />
+    <item name="overlayMeta" type="id" />
     <item name="action_album_sort_order_asc" type="id" />
     <item name="action_album_sort_order_desc" type="id" />
     <item name="action_album_sort_order_artist" type="id" />
