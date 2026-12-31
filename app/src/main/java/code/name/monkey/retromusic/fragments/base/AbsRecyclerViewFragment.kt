@@ -14,7 +14,7 @@
  */
 package code.name.monkey.retromusic.fragments.base
 
-import code.name.monkey.retromusic.extensions.miniPlayerPadding
+import code.name.monkey.retromusic.extensions.listBottomPadding
 import androidx.core.view.updatePadding
 import android.os.Bundle
 import android.view.*
@@ -86,7 +86,7 @@ abstract class AbsRecyclerViewFragment<A : RecyclerView.Adapter<*>, LM : Recycle
             binding.shuffleButton.isVisible = false
         }
         libraryViewModel.getFabMargin().observe(viewLifecycleOwner) {
-            recyclerView.updatePadding(bottom = miniPlayerPadding(it))
+            recyclerView.updatePadding(bottom = listBottomPadding(it))
             binding.shuffleButton.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = it
             }

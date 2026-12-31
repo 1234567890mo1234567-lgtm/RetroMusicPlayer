@@ -14,7 +14,7 @@
  */
 package code.name.monkey.retromusic.fragments.videos
 
-import code.name.monkey.retromusic.extensions.miniPlayerPadding
+import code.name.monkey.retromusic.extensions.listBottomPadding
 import code.name.monkey.retromusic.adapter.video.VideoLayoutMode
 import androidx.core.view.updatePadding
 import android.content.Context
@@ -132,7 +132,7 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
 
         videoAdapter.layoutMode = savedLayoutMode()
         libraryViewModel.getFabMargin().observe(viewLifecycleOwner) {
-            binding.recyclerView.updatePadding(bottom = miniPlayerPadding(it))
+            binding.recyclerView.updatePadding(bottom = listBottomPadding(it))
         }
 
         binding.recyclerView.apply {
