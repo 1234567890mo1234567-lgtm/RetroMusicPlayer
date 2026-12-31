@@ -37,6 +37,8 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.DownloadActivity
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.databinding.FragmentBrowserBinding
+import code.name.monkey.retromusic.extensions.attachLiquidGlassPress
+import code.name.monkey.retromusic.extensions.fadeToggle
 import code.name.monkey.retromusic.extensions.loadGlassBackground
 import code.name.monkey.retromusic.extensions.popIn
 import code.name.monkey.retromusic.extensions.setDrifting
@@ -175,8 +177,8 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
     }
 
     private fun showBrowser(show: Boolean) {
-        binding.browser.isVisible = show
-        binding.launcher.isVisible = !show
+        binding.browser.fadeToggle(show, 220L)
+        binding.launcher.fadeToggle(!show, 180L)
         (activity as? MainActivity)?.setBottomNavVisibility(!show)
     }
 

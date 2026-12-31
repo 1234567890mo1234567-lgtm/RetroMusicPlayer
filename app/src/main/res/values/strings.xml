@@ -679,4 +679,19 @@
     <string name="jump_rope">Jump rope (camera)</string>
     <string name="jump_hint">Stand back until your body is in view</string>
     <string name="jump_need_camera">Camera permission is needed to count jumps</string>
+    <string name="terminal_output_cleared">Output cleared · command history kept</string>
+    <string name="terminal_rerun">Re-run</string>
+    <string name="terminal_status_running">RUNNING</string>
+    <string name="terminal_status_ok">EXIT %1$d</string>
+    <string name="terminal_status_failed">FAILED</string>
+    <string name="terminal_status_stopped">STOPPED</string>
+    <string name="terminal_status_ready">READY</string>
+    <string name="metric_cpu">CPU %1$s</string>
+    <string name="metric_ram">RAM %1$s</string>
+    <string name="metric_net">NET %1$s</string>
+    <string name="download_open_error">Cannot open file on this device</string>
+    <string name="download_count_chip">%1$s (%2$d)</string>
+    <string name="download_summary_detailed">Active: %1$d · Paused: %2$d · Done: %3$d · Failed: %4$d</string>
+    <string name="download_remaining">Left %1$s</string>
+    <string name="video_counter">%1$d / %2$d</string>
 </resources>

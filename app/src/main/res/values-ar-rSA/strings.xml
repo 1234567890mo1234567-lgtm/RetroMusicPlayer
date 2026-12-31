@@ -561,4 +561,19 @@
     <string name="terminal_no_history">لسه مفيش أوامر</string>
     <string name="web_search_title">ابحث في الويب</string>
     <string name="web_search_hint">كلمات أو عنوان موقع</string>
+    <string name="terminal_output_cleared">تم مسح المخرجات · سجل الأوامر محفوظ</string>
+    <string name="terminal_rerun">إعادة التشغيل</string>
+    <string name="terminal_status_running">جاري التنفيذ</string>
+    <string name="terminal_status_ok">خروج %1$d</string>
+    <string name="terminal_status_failed">فشل</string>
+    <string name="terminal_status_stopped">متوقف</string>
+    <string name="terminal_status_ready">جاهز</string>
+    <string name="metric_cpu">معالج %1$s</string>
+    <string name="metric_ram">ذاكرة %1$s</string>
+    <string name="metric_net">شبكة %1$s</string>
+    <string name="download_open_error">لا يمكن فتح الملف على هذا الجهاز</string>
+    <string name="download_count_chip">%1$s (%2$d)</string>
+    <string name="download_summary_detailed">نشط: %1$d · متوقف: %2$d · مكتمل: %3$d · فشل: %4$d</string>
+    <string name="download_remaining">المتبقي %1$s</string>
+    <string name="video_counter">%1$d / %2$d</string>
 </resources>

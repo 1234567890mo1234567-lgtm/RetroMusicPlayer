@@ -232,20 +232,43 @@ class DownloadQueueService : Service() {
     private fun notifyCompleted(id: String) {
         val item = DownloadQueueStore.get(id) ?: return
         if (item.status != DownloadStatus.COMPLETED) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
         val openQueue = PendingIntent.getActivity(
             this,
             0,
             Intent(this, DownloadQueueActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_download)
             .setContentTitle(getString(R.string.download_status_completed))
             .setContentText(item.title.ifBlank { item.url })
             .setContentIntent(openQueue)
             .setAutoCancel(true)
-            .build()
-        getSystemService(NotificationManager::class.java).notify(id, COMPLETED_ID, notification)
+        if (item.fileUri.isNotBlank()) {
+            val uri = android.net.Uri.parse(item.fileUri)
+            if (!(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri.scheme == "file")) {
+                val mime = runCatching { contentResolver.getType(uri) }.getOrNull() ?: "*/*"
+                val viewIntent = Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, mime)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val openFile = PendingIntent.getActivity(
+                    this,
+                    id.hashCode(),
+                    viewIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                builder.addAction(0, getString(R.string.download_open_file), openFile)
+            }
+        }
+        runCatching {
+            getSystemService(NotificationManager::class.java).notify(id, COMPLETED_ID, builder.build())
+        }
     }
 
     private fun updateNotification() {

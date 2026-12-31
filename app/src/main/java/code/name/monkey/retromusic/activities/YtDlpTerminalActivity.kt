@@ -6,16 +6,21 @@
  */
 package code.name.monkey.retromusic.activities
 
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityYtdlpTerminalBinding
 import code.name.monkey.retromusic.downloads.DownloadOutputPublisher
 import code.name.monkey.retromusic.downloads.Shell
 import code.name.monkey.retromusic.downloads.TerminalOutput
+import code.name.monkey.retromusic.extensions.attachLiquidGlassPress
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -24,6 +29,7 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -33,6 +39,7 @@ class YtDlpTerminalActivity : AppCompatActivity() {
     private var commandJob: Job? = null
     private var processId: String? = null
     private val output = StringBuilder()
+    private var cardCount = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,6 +51,18 @@ class YtDlpTerminalActivity : AppCompatActivity() {
         binding.toolbar.setNavigationOnClickListener { finish() }
 
         binding.status.setText(R.string.ytdlp_terminal_ready)
+        setStatusBadge(getString(R.string.terminal_status_ready), "#3DDCFF")
+
+        listOf(
+            binding.quickButton,
+            binding.historyButton,
+            binding.copyButton,
+            binding.clearButton,
+            binding.queueButton,
+            binding.runButton,
+            binding.stopButton
+        ).forEach { it.attachLiquidGlassPress(0.94f) }
+
         binding.runButton.setOnClickListener { runCommand() }
         binding.stopButton.setOnClickListener { stopCommand() }
         binding.quickButton.setOnClickListener {
@@ -53,13 +72,46 @@ class YtDlpTerminalActivity : AppCompatActivity() {
             TerminalOutput.showHistory(this) { binding.commandInput.setText(it) }
         }
         binding.copyButton.setOnClickListener { TerminalOutput.copy(this, output) }
+        // Clear empties only visible output and cards; persisted command history is untouched.
         binding.clearButton.setOnClickListener {
             output.clear()
             binding.output.text = ""
+            binding.logCardsContainer.removeAllViews()
+            cardCount = 0
+            binding.status.setText(R.string.terminal_output_cleared)
+            setStatusBadge(getString(R.string.terminal_status_ready), "#3DDCFF")
         }
         binding.queueButton.setOnClickListener {
             TerminalOutput.openInDownloads(this, binding.commandInput.text ?: "")
         }
+
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    val metrics = withContext(Dispatchers.IO) {
+                        TerminalOutput.readMetrics(this@YtDlpTerminalActivity)
+                    }
+                    binding.cpuMetric.text = getString(R.string.metric_cpu, metrics.cpuLabel)
+                    binding.ramMetric.text = getString(R.string.metric_ram, metrics.ramLabel)
+                    binding.netMetric.text = getString(R.string.metric_net, metrics.netLabel)
+                    delay(2000L)
+                }
+            }
+        }
+    }
+
+    private fun setStatusBadge(label: String, colorHex: String) {
+        val color = Color.parseColor(colorHex)
+        binding.statusBadge.text = label
+        binding.statusBadge.setTextColor(color)
+        binding.statusBadge.backgroundTintList = ColorStateList.valueOf(
+            Color.argb(44, Color.red(color), Color.green(color), Color.blue(color))
+        )
+    }
+
+    private fun rerun(command: String) {
+        binding.commandInput.setText(command)
+        runCommand()
     }
 
     private fun runCommand() {
@@ -71,9 +123,15 @@ class YtDlpTerminalActivity : AppCompatActivity() {
             appendOutput("$ $typed")
             binding.commandInput.setText("")
             binding.stopButton.isVisible = true
+            setStatusBadge(getString(R.string.terminal_status_running), "#FFB340")
             Shell.run(this, typed, { appendOutput(it) }) { result ->
                 binding.stopButton.isVisible = false
                 binding.status.text = result
+                val ok = result.startsWith("exit 0")
+                val badge = if (ok) getString(R.string.terminal_status_ok, 0) else result.take(12).uppercase()
+                val hex = if (ok) "#32D787" else "#FF5C6C"
+                setStatusBadge(badge, hex)
+                TerminalOutput.addLogCard(binding.logCardsContainer, typed, badge, hex, cardCount++, ::rerun)
             }
             return
         }
@@ -82,6 +140,7 @@ class YtDlpTerminalActivity : AppCompatActivity() {
             tokenize(binding.commandInput.text?.toString().orEmpty())
         } catch (_: IllegalArgumentException) {
             binding.status.setText(R.string.ytdlp_terminal_invalid_quotes)
+            setStatusBadge(getString(R.string.terminal_status_failed), "#FF5C6C")
             return
         }
         if (args.isEmpty()) {
@@ -99,13 +158,14 @@ class YtDlpTerminalActivity : AppCompatActivity() {
             return
         }
 
-        TerminalOutput.remember(this, binding.commandInput.text.toString().trim())
+        TerminalOutput.remember(this, typed)
         output.clear()
         binding.output.text = ""
         binding.progress.isVisible = true
         binding.runButton.isEnabled = false
         binding.stopButton.isVisible = true
         binding.status.setText(R.string.ytdlp_terminal_running)
+        setStatusBadge(getString(R.string.terminal_status_running), "#FFB340")
         appendOutput("$ yt-dlp ${commandArgs.joinToString(" ")}\n")
         val commandProcessId = "retro-plus-terminal-${UUID.randomUUID()}"
         processId = commandProcessId
@@ -151,16 +211,27 @@ class YtDlpTerminalActivity : AppCompatActivity() {
                 if (publishedCount > 0) {
                     appendOutput(getString(R.string.download_files_published, publishedCount))
                 }
+                val ok = response.exitCode == 0
+                val badge = getString(R.string.terminal_status_ok, response.exitCode)
+                val hex = if (ok) "#32D787" else "#FFB340"
+                setStatusBadge(badge, hex)
+                TerminalOutput.addLogCard(binding.logCardsContainer, typed, badge, hex, cardCount++, ::rerun)
                 binding.status.text = getString(
                     R.string.ytdlp_terminal_completed,
                     response.exitCode
                 )
             } catch (error: CancellationException) {
                 binding.status.setText(R.string.ytdlp_terminal_stopped)
+                val badge = getString(R.string.terminal_status_stopped)
+                setStatusBadge(badge, "#FFB340")
+                TerminalOutput.addLogCard(binding.logCardsContainer, typed, badge, "#FFB340", cardCount++, ::rerun)
                 throw error
             } catch (error: Exception) {
                 val message = error.message ?: error.javaClass.simpleName
                 appendOutput(message)
+                val badge = getString(R.string.terminal_status_failed)
+                setStatusBadge(badge, "#FF5C6C")
+                TerminalOutput.addLogCard(binding.logCardsContainer, typed, badge, "#FF5C6C", cardCount++, ::rerun)
                 binding.status.text = getString(R.string.ytdlp_terminal_failed, message)
             } finally {
                 processId = null

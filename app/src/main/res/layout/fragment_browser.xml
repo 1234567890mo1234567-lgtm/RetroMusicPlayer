@@ -3,12 +3,14 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@drawable/bg_ios_space"
     android:fitsSystemWindows="true">
 
     <ImageView
         android:id="@+id/glassBackground"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:alpha="0.34"
         android:importantForAccessibility="no"
         android:scaleType="centerCrop" />
 
@@ -17,7 +19,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingBottom="72dp">
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -26,16 +29,15 @@
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/tileFacebook"
-                android:layout_width="128dp"
-                android:layout_height="128dp"
+                android:layout_width="132dp"
+                android:layout_height="132dp"
                 android:layout_margin="10dp"
                 android:contentDescription="Facebook"
                 android:focusable="true"
-                android:stateListAnimator="@animator/press_bounce"
-                app:cardBackgroundColor="@color/glass_fill"
+                app:cardBackgroundColor="#1AFFFFFF"
                 app:cardCornerRadius="32dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/glass_stroke"
+                app:strokeColor="#30FFFFFF"
                 app:strokeWidth="1dp">
 
                 <ImageView
@@ -44,18 +46,18 @@
                     android:layout_gravity="center"
                     android:importantForAccessibility="no" />
             </com.google.android.material.card.MaterialCardView>
+
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/tileInstagram"
-                android:layout_width="128dp"
-                android:layout_height="128dp"
+                android:layout_width="132dp"
+                android:layout_height="132dp"
                 android:layout_margin="10dp"
                 android:contentDescription="Instagram"
                 android:focusable="true"
-                android:stateListAnimator="@animator/press_bounce"
-                app:cardBackgroundColor="@color/glass_fill"
+                app:cardBackgroundColor="#1AFFFFFF"
                 app:cardCornerRadius="32dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/glass_stroke"
+                app:strokeColor="#30FFFFFF"
                 app:strokeWidth="1dp">
 
                 <ImageView
@@ -65,6 +67,7 @@
                     android:importantForAccessibility="no" />
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
+
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -72,16 +75,15 @@
 
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/tileTiktok"
-                android:layout_width="128dp"
-                android:layout_height="128dp"
+                android:layout_width="132dp"
+                android:layout_height="132dp"
                 android:layout_margin="10dp"
                 android:contentDescription="TikTok"
                 android:focusable="true"
-                android:stateListAnimator="@animator/press_bounce"
-                app:cardBackgroundColor="@color/glass_fill"
+                app:cardBackgroundColor="#1AFFFFFF"
                 app:cardCornerRadius="32dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/glass_stroke"
+                app:strokeColor="#30FFFFFF"
                 app:strokeWidth="1dp">
 
                 <ImageView
@@ -90,18 +92,18 @@
                     android:layout_gravity="center"
                     android:importantForAccessibility="no" />
             </com.google.android.material.card.MaterialCardView>
+
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/tileYoutube"
-                android:layout_width="128dp"
-                android:layout_height="128dp"
+                android:layout_width="132dp"
+                android:layout_height="132dp"
                 android:layout_margin="10dp"
                 android:contentDescription="YouTube"
                 android:focusable="true"
-                android:stateListAnimator="@animator/press_bounce"
-                app:cardBackgroundColor="@color/glass_fill"
+                app:cardBackgroundColor="#1AFFFFFF"
                 app:cardCornerRadius="32dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/glass_stroke"
+                app:strokeColor="#30FFFFFF"
                 app:strokeWidth="1dp">
 
                 <ImageView
@@ -116,19 +118,18 @@
             android:id="@+id/searchButton"
             android:layout_width="68dp"
             android:layout_height="68dp"
-            android:layout_marginTop="18dp"
-            android:background="@drawable/bg_glass_card"
+            android:layout_marginTop="20dp"
+            android:background="@drawable/bg_ios_capsule_dock"
             android:contentDescription="@string/web_search_title"
             android:src="@drawable/ic_search"
-            android:stateListAnimator="@animator/press_bounce"
-            app:tint="#FFFFFF" />
+            app:tint="@color/ios_accent_cyan" />
     </LinearLayout>
 
     <FrameLayout
         android:id="@+id/browser"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="?attr/colorSurface"
+        android:background="@color/ios_space_top"
         android:visibility="gone">
 
         <WebView
@@ -140,47 +141,53 @@
             android:id="@+id/progress"
             style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent"
-            android:layout_height="4dp"
+            android:layout_height="3dp"
+            android:layout_gravity="top"
             android:max="100"
+            android:progressDrawable="@drawable/bg_ios_progress"
             android:visibility="gone" />
 
+        <!-- Floating bottom frosted capsule anchored above the mini-player dock -->
         <LinearLayout
+            android:id="@+id/viewerCapsule"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom|end"
-            android:layout_margin="12dp"
-            android:alpha="0.95"
-            android:background="@drawable/bg_glass_card"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/bg_ios_capsule_dock"
+            android:elevation="8dp"
+            android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="4dp">
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp">
 
             <ImageButton
                 android:id="@+id/btnHome"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:stateListAnimator="@animator/press_bounce"
                 android:contentDescription="@string/web_home"
                 android:src="@drawable/ic_home"
-                app:tint="?attr/colorControlNormal" />
+                app:tint="@color/ios_text_primary" />
+
             <ImageButton
                 android:id="@+id/btnRefresh"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
+                android:layout_marginHorizontal="6dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:stateListAnimator="@animator/press_bounce"
                 android:contentDescription="@string/web_refresh"
                 android:src="@drawable/ic_refresh"
-                app:tint="?attr/colorControlNormal" />
+                app:tint="@color/ios_text_primary" />
+
             <ImageButton
                 android:id="@+id/btnDownload"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:stateListAnimator="@animator/press_bounce"
                 android:contentDescription="@string/web_download"
                 android:src="@drawable/ic_download"
-                app:tint="?attr/colorControlNormal" />
+                app:tint="@color/ios_accent_cyan" />
         </LinearLayout>
     </FrameLayout>
 </FrameLayout>
