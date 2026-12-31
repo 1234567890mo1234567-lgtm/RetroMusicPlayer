@@ -2,4 +2,12 @@
 <resources>
     <string name="mini_player_restore">المشغل</string>
     <string name="web_rail_toggle">إظهار أو إخفاء الأزرار</string>
+    <string name="layout_choose">شكل العرض</string>
+    <string name="layout_two_spacious">عمودين واسعين</string>
+    <string name="layout_two_compact">عمودين مضغوطين</string>
+    <string name="layout_dense">3–4 أعمدة</string>
+    <string name="layout_list">قائمة</string>
+    <string name="layout_compact_list">قائمة مضغوطة</string>
+    <string name="layout_cozy_cards">بطاقات مريحة</string>
+    <string name="layout_two_grid">شبكة بعمودين</string>
 </resources>

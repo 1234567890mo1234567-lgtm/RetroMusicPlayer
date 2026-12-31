@@ -53,12 +53,23 @@ class VideoAdapter(
     private var moveMode = false
     val isMoveMode: Boolean get() = moveMode
 
+    var layoutMode = VideoLayoutMode.SPACIOUS
+        set(value) {
+            if (field == value) return
+            field = value
+            notifyDataSetChanged()
+        }
+
+    override fun getItemViewType(position: Int): Int = layoutMode.ordinal
+
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VideoViewHolder {
-        val binding = ItemVideoBinding.inflate(
-            LayoutInflater.from(parent.context),
-            parent,
-            false
-        )
+        val inflater = LayoutInflater.from(parent.context)
+        val binding = if (viewType == VideoLayoutMode.LIST.ordinal) {
+            // Same ids as the card, so the same binding class fits
+            ItemVideoBinding.bind(inflater.inflate(R.layout.item_video_list, parent, false))
+        } else {
+            ItemVideoBinding.inflate(inflater, parent, false)
+        }
         return VideoViewHolder(binding)
     }
 
@@ -124,13 +135,18 @@ class VideoAdapter(
             binding.favoriteIndicator.isVisible = video.id in favoriteVideoIds
             binding.dragHandle.isVisible = moveMode
             binding.menu.isVisible = !moveMode
-            (binding.thumbnail.layoutParams as? ConstraintLayout.LayoutParams)?.let { params ->
-                params.dimensionRatio = if (video.width > 0 && video.height > 0) {
-                    "${video.width}:${video.height}"
-                } else {
-                    "16:9"
+            if (layoutMode != VideoLayoutMode.LIST) {
+                (binding.thumbnail.layoutParams as? ConstraintLayout.LayoutParams)?.let { params ->
+                    // Clamped so that one tall clip cannot stretch its whole row
+                    val ratio = if (video.width > 0 && video.height > 0) {
+                        (video.width / video.height.toFloat()).coerceIn(0.75f, 1.78f)
+                    } else {
+                        1.78f
+                    }
+                    params.dimensionRatio =
+                        if (layoutMode == VideoLayoutMode.SPACIOUS) ratio.toString() else "1"
+                    binding.thumbnail.layoutParams = params
                 }
-                binding.thumbnail.layoutParams = params
             }
 
             Glide.with(binding.thumbnail)

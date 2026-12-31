@@ -2,4 +2,12 @@
 <resources>
     <string name="mini_player_restore">Player</string>
     <string name="web_rail_toggle">Show or hide actions</string>
+    <string name="layout_choose">View layout</string>
+    <string name="layout_two_spacious">2 columns, spacious</string>
+    <string name="layout_two_compact">2 columns, compact</string>
+    <string name="layout_dense">3–4 columns</string>
+    <string name="layout_list">List</string>
+    <string name="layout_compact_list">Compact list</string>
+    <string name="layout_cozy_cards">Cozy cards</string>
+    <string name="layout_two_grid">2-column grid</string>
 </resources>

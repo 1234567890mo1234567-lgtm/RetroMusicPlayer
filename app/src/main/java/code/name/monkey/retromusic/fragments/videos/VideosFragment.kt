@@ -14,6 +14,10 @@
  */
 package code.name.monkey.retromusic.fragments.videos
 
+import code.name.monkey.retromusic.extensions.miniPlayerPadding
+import code.name.monkey.retromusic.adapter.video.VideoLayoutMode
+import androidx.core.view.updatePadding
+import android.content.Context
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -126,6 +130,11 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
             }
         )
 
+        videoAdapter.layoutMode = savedLayoutMode()
+        libraryViewModel.getFabMargin().observe(viewLifecycleOwner) {
+            binding.recyclerView.updatePadding(bottom = miniPlayerPadding(it))
+        }
+
         binding.recyclerView.apply {
             layoutManager = GridLayoutManager(requireContext(), gridColumnCount())
             adapter = videoAdapter
@@ -160,13 +169,31 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
             gridColumnCount()
     }
 
-    private fun gridColumnCount(): Int {
-        val width = resources.configuration.screenWidthDp
-        return when {
-            width >= 900 -> 4
-            width >= 600 -> 3
-            else -> VIDEO_GRID_COLUMNS
-        }
+    private fun gridColumnCount(): Int =
+        videoAdapter.layoutMode.columns(resources.configuration.screenWidthDp)
+
+    private val layoutPreferences
+        get() = requireContext().getSharedPreferences("retro_plus_layouts", Context.MODE_PRIVATE)
+
+    private fun savedLayoutMode(): VideoLayoutMode =
+        VideoLayoutMode.values().firstOrNull {
+            it.name == layoutPreferences.getString(KEY_VIDEO_LAYOUT, null)
+        } ?: VideoLayoutMode.SPACIOUS
+
+    private fun chooseLayout() {
+        val modes = VideoLayoutMode.values()
+        materialDialog(R.string.layout_choose)
+            .setSingleChoiceItems(
+                modes.map { getString(it.titleRes) }.toTypedArray(),
+                videoAdapter.layoutMode.ordinal
+            ) { dialog, which ->
+                layoutPreferences.edit().putString(KEY_VIDEO_LAYOUT, modes[which].name).apply()
+                videoAdapter.layoutMode = modes[which]
+                (binding.recyclerView.layoutManager as? GridLayoutManager)?.spanCount =
+                    gridColumnCount()
+                dialog.dismiss()
+            }
+            .show()
     }
 
     private fun requiredVideoPermission(): String {
@@ -295,6 +322,10 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.action_video_layout -> {
+                chooseLayout()
+                true
+            }
             R.id.action_video_refresh -> {
                 refreshIfPermitted()
                 true
@@ -354,6 +385,6 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
     }
 
     companion object {
-        private const val VIDEO_GRID_COLUMNS = 2
+        private const val KEY_VIDEO_LAYOUT = "video_layout"
     }
 }

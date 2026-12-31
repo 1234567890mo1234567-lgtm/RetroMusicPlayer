@@ -84,6 +84,49 @@ class SongsFragment : AbsRecyclerViewCustomGridSizeFragment<SongAdapter, GridLay
         return GridLayoutManager(requireActivity(), getGridSize())
     }
 
+    override fun itemLayoutRes(): Int =
+        if (getGridSize() == 1 && cozy) R.layout.item_song_cozy else super.itemLayoutRes()
+
+    private var cozy: Boolean
+        get() = requireContext()
+            .getSharedPreferences("retro_plus_layouts", android.content.Context.MODE_PRIVATE)
+            .getBoolean("songs_cozy", false)
+        set(value) = requireContext()
+            .getSharedPreferences("retro_plus_layouts", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("songs_cozy", value).apply()
+
+    private fun chooseViewMode() {
+        val labels = arrayOf(
+            getString(R.string.layout_compact_list),
+            getString(R.string.layout_cozy_cards),
+            getString(R.string.layout_two_grid)
+        )
+        val current = when {
+            getGridSize() > 1 -> 2
+            cozy -> 1
+            else -> 0
+        }
+        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.layout_choose)
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                cozy = which == 1
+                if (which == 2) saveLayoutRes(R.layout.item_grid)
+                setAndSaveGridSize(if (which == 2) 2 else 1)
+                // List and cards share a column count, so the rows must be rebuilt
+                invalidateAdapter()
+                dialog.dismiss()
+            }
+            .show()
+    }
+
+    override fun onMenuItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == VIEW_MODE_ITEM) {
+            chooseViewMode()
+            return true
+        }
+        return super.onMenuItemSelected(item)
+    }
+
     override fun createAdapter(): SongAdapter {
         val dataSet = if (adapter == null) mutableListOf() else adapter!!.dataSet
         return SongAdapter(
@@ -138,6 +181,7 @@ class SongsFragment : AbsRecyclerViewCustomGridSizeFragment<SongAdapter, GridLay
 
     override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
         super.onCreateMenu(menu, inflater)
+        menu.add(0, VIEW_MODE_ITEM, 0, R.string.layout_choose)
         val gridSizeItem: MenuItem = menu.findItem(R.id.action_grid_size)
         if (RetroUtil.isLandscape) {
             gridSizeItem.setTitle(R.string.action_grid_size_land)
@@ -357,6 +401,7 @@ class SongsFragment : AbsRecyclerViewCustomGridSizeFragment<SongAdapter, GridLay
     }
 
     companion object {
+        private const val VIEW_MODE_ITEM = 0x5245
         @JvmField
         var TAG: String = SongsFragment::class.java.simpleName
 
