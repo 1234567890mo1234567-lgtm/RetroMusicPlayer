@@ -119,14 +119,6 @@ class SongsFragment : AbsRecyclerViewCustomGridSizeFragment<SongAdapter, GridLay
             .show()
     }
 
-    override fun onMenuItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == VIEW_MODE_ITEM) {
-            chooseViewMode()
-            return true
-        }
-        return super.onMenuItemSelected(item)
-    }
-
     override fun createAdapter(): SongAdapter {
         val dataSet = if (adapter == null) mutableListOf() else adapter!!.dataSet
         return SongAdapter(
@@ -318,6 +310,10 @@ class SongsFragment : AbsRecyclerViewCustomGridSizeFragment<SongAdapter, GridLay
     }
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == VIEW_MODE_ITEM) {
+            chooseViewMode()
+            return true
+        }
         if (handleGridSizeMenuItem(item)) {
             return true
         }
