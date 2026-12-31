@@ -540,7 +540,7 @@ class VideoPlayerActivity : AppCompatActivity() {
     private fun toggleCaptions() {
         val exoPlayer = player ?: return
         val isDisabled = exoPlayer.trackSelectionParameters
-            .getTrackTypeDisabled(C.TRACK_TYPE_TEXT)
+            .disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
         exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
             .buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !isDisabled)
