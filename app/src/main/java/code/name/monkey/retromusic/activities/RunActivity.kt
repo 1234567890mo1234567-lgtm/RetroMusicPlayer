@@ -6,6 +6,7 @@
  */
 package code.name.monkey.retromusic.activities
 
+import code.name.monkey.retromusic.fitness.RunRecord
 import code.name.monkey.retromusic.extensions.setDrifting
 import code.name.monkey.retromusic.extensions.popIn
 import androidx.core.content.ContextCompat
@@ -87,6 +88,7 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
         }
 
     private lateinit var binding: ActivityRunBinding
+    private val runLog = RunLog(this)
     private val repository: Repository by inject()
     private val handler = Handler(Looper.getMainLooper())
     private var modeIndex = 0
@@ -162,6 +164,21 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
         update()
         updateSteps()
         updateMusic()
+        runLog.attach(binding.runLog, { stepGoal }, ::currentRun, savedInstanceState)
+    }
+
+    private fun currentRun() = RunRecord(
+        System.currentTimeMillis(), elapsed(), steps, steps * 0.00078
+    )
+
+    override fun onResume() {
+        super.onResume()
+        runLog.resume()
+    }
+
+    override fun onPause() {
+        runLog.pause()
+        super.onPause()
     }
 
     private fun setupModes() {
@@ -373,7 +390,10 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.run_summary)
             .setMessage(summary)
-            .setPositiveButton(R.string.run_reset) { _, _ -> reset() }
+            .setPositiveButton(R.string.run_log_save_reset) { _, _ ->
+                runLog.add(currentRun())
+                reset()
+            }
             .setNegativeButton(android.R.string.cancel, null)
             .setNeutralButton(R.string.run_share) { _, _ ->
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND)
@@ -541,6 +561,7 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
         outState.putInt(KEY_CUSTOM, customMinutes)
         outState.putInt(KEY_GOAL, stepGoal)
         outState.putInt(KEY_STEPS, steps)
+        runLog.save(outState)
     }
 
     override fun onDestroy() {

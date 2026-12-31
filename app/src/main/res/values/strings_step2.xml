@@ -10,4 +10,24 @@
     <string name="layout_compact_list">Compact list</string>
     <string name="layout_cozy_cards">Cozy cards</string>
     <string name="layout_two_grid">2-column grid</string>
+    <string name="steps_add_manual">Add steps</string>
+    <string name="steps_manual_title">Steps to add to today</string>
+    <string name="steps_sensor_active">Today: %1$d steps · sensor on. Counted while this screen is used.</string>
+    <string name="steps_need_permission">Today: %1$d steps · allow physical activity to count automatically.</string>
+    <string name="steps_no_sensor">Today: %1$d steps · no step sensor on this phone, add them by hand.</string>
+    <string name="run_log_streak">🔥 Streak: %1$d days</string>
+    <string name="run_log_range">Last %1$d days</string>
+    <string name="run_log_title">Photo log</string>
+    <string name="run_log_snapshot">+ Victory snapshot</string>
+    <string name="run_log_empty">No saved runs yet</string>
+    <string name="run_log_show_all">Show all</string>
+    <string name="run_log_stats">%1$s · %2$d steps · %3$.2f km</string>
+    <string name="run_log_note">Note</string>
+    <string name="run_log_change_photo">Add or change photo</string>
+    <string name="run_log_delete_confirm">Delete this run and its photo?</string>
+    <string name="run_log_camera">Camera</string>
+    <string name="run_log_gallery">Gallery</string>
+    <string name="run_log_no_photo">Save without a photo</string>
+    <string name="run_log_camera_denied">Camera is not available</string>
+    <string name="run_log_save_reset">Save and reset</string>
 </resources>

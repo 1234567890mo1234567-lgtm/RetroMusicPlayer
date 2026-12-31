@@ -10,4 +10,24 @@
     <string name="layout_compact_list">قائمة مضغوطة</string>
     <string name="layout_cozy_cards">بطاقات مريحة</string>
     <string name="layout_two_grid">شبكة بعمودين</string>
+    <string name="steps_add_manual">إضافة خطوات</string>
+    <string name="steps_manual_title">خطوات تضاف لليوم</string>
+    <string name="steps_sensor_active">اليوم: %1$d خطوة · المستشعر شغال. العد بيتحدث وإنت بتفتح الشاشة دي.</string>
+    <string name="steps_need_permission">اليوم: %1$d خطوة · اسمح بإذن النشاط البدني علشان العد التلقائي.</string>
+    <string name="steps_no_sensor">اليوم: %1$d خطوة · الموبايل مفيهوش مستشعر خطوات، ضيفها يدويا.</string>
+    <string name="run_log_streak">🔥 سلسلة: %1$d يوم</string>
+    <string name="run_log_range">آخر %1$d يوم</string>
+    <string name="run_log_title">سجل الجولات المصوّر</string>
+    <string name="run_log_snapshot">+ التقاط النصر</string>
+    <string name="run_log_empty">مفيش جولات محفوظة لسه</string>
+    <string name="run_log_show_all">عرض الكل</string>
+    <string name="run_log_stats">%1$s · %2$d خطوة · %3$.2f كم</string>
+    <string name="run_log_note">ملاحظة</string>
+    <string name="run_log_change_photo">إضافة أو تغيير الصورة</string>
+    <string name="run_log_delete_confirm">تحذف الجولة دي وصورتها؟</string>
+    <string name="run_log_camera">الكاميرا</string>
+    <string name="run_log_gallery">المعرض</string>
+    <string name="run_log_no_photo">حفظ من غير صورة</string>
+    <string name="run_log_camera_denied">الكاميرا مش متاحة</string>
+    <string name="run_log_save_reset">حفظ ومسح</string>
 </resources>
