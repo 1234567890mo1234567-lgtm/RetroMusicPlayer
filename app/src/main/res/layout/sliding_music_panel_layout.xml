@@ -50,6 +50,22 @@
         app:menu="@menu/bottom_navigation_main"
         tools:viewBindingType="com.google.android.material.navigation.NavigationBarView" />
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/miniPlayerRestore"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="@dimen/mini_player_restore_margin"
+        android:text="@string/mini_player_restore"
+        android:textColor="#FFFFFF"
+        android:visibility="gone"
+        app:backgroundTint="#E60C0F16"
+        app:cornerRadius="24dp"
+        app:icon="@drawable/ic_audiotrack"
+        app:iconTint="#FFFFFF"
+        app:strokeColor="#33FFFFFF"
+        app:strokeWidth="1dp" />
+
     <code.name.monkey.retromusic.views.CollapsibleEdgeNav
         android:id="@+id/edgeNav"
         android:layout_width="match_parent"
