@@ -5,11 +5,12 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="6dp"
+    android:layoutDirection="locale"
     android:stateListAnimator="@animator/press_bounce"
-    app:cardBackgroundColor="@color/glass_fill"
-    app:cardCornerRadius="20dp"
+    app:cardBackgroundColor="@color/video_card_background"
+    app:cardCornerRadius="18dp"
     app:cardElevation="0dp"
-    app:strokeColor="@color/glass_stroke"
+    app:strokeColor="@color/video_card_stroke"
     app:strokeWidth="1dp">
 
     <androidx.constraintlayout.widget.ConstraintLayout
@@ -27,6 +28,20 @@
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/favoriteIndicator"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_margin="8dp"
+            android:background="#990C0F16"
+            android:contentDescription="@string/action_add_to_favorites"
+            android:padding="6dp"
+            android:visibility="gone"
+            app:layout_constraintStart_toStartOf="@id/thumbnail"
+            app:layout_constraintTop_toTopOf="@id/thumbnail"
+            app:srcCompat="@drawable/ic_favorite"
+            app:tint="@color/video_favorite" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/duration"
@@ -51,7 +66,7 @@
             android:ellipsize="end"
             android:lines="2"
             android:textAppearance="@style/TextViewBody2"
-            android:textColor="?android:attr/textColorPrimary"
+            android:textColor="@android:color/white"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toBottomOf="@id/thumbnail" />
@@ -63,7 +78,7 @@
             android:layout_marginStart="10dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="?android:attr/textColorSecondary"
+            android:textColor="@color/video_text_secondary"
             android:textSize="11sp"
             app:layout_constraintBottom_toBottomOf="@id/menu"
             app:layout_constraintEnd_toStartOf="@id/menu"
@@ -80,6 +95,19 @@
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toBottomOf="@id/title"
             app:srcCompat="@drawable/ic_more_vert"
-            app:tint="?attr/colorControlNormal" />
+            app:tint="@android:color/white" />
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/dragHandle"
+            android:layout_width="40dp"
+            android:layout_height="36dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/video_move_reorder"
+            android:padding="8dp"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/title"
+            app:srcCompat="@drawable/ic_drag_handle"
+            app:tint="@android:color/white" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 </com.google.android.material.card.MaterialCardView>

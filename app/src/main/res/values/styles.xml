@@ -184,6 +184,11 @@
         <item name="android:windowExitAnimation">@android:anim/fade_out</item>
     </style>
 
+    <style name="VideoContextDialogAnimation">
+        <item name="android:windowEnterAnimation">@anim/video_context_enter</item>
+        <item name="android:windowExitAnimation">@anim/video_context_exit</item>
+    </style>
+
     <style name="circleImageView" parent="ShapeAppearance.MaterialComponents">
         <item name="cornerSize">40dp</item>
     </style>

@@ -12,46 +12,65 @@ package code.name.monkey.retromusic.activities
 
 import android.app.PictureInPictureParams
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
+import android.content.res.Configuration
 import android.util.Rational
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
+import android.widget.SeekBar
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.PlayerView
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityVideoPlayerBinding
+import code.name.monkey.retromusic.fragments.videos.VideosViewModel
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 class VideoPlayerActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityVideoPlayerBinding
     private var player: ExoPlayer? = null
-    private var resumePosition = C.TIME_UNSET
     private var isFullscreen = false
     private var resumeVideoOnReturn = false
     private var pausedMusicOnEntry = false
     private var videoUri: Uri? = null
+    private var audioOnly = false
     private var isLocked = false
+    private var controlsVisible = true
     private var hint: android.widget.Toast? = null
-    private val playlist: List<Uri> by lazy { loadPlaylist() }
+    private var playlist: List<Uri> = emptyList()
     private val sleepTask = Runnable { player?.pause() }
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val hideControlsTask = Runnable { setControlsVisible(false) }
+    private val progressUpdateTask = object : Runnable {
+        override fun run() {
+            updatePlaybackProgress()
+            mainHandler.postDelayed(this, PROGRESS_UPDATE_INTERVAL_MS)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,6 +86,7 @@ class VideoPlayerActivity : AppCompatActivity() {
             ?: getString(R.string.videos)
         val width = intent.getIntExtra(EXTRA_VIDEO_WIDTH, 0)
         val height = intent.getIntExtra(EXTRA_VIDEO_HEIGHT, 0)
+        audioOnly = intent.getBooleanExtra(EXTRA_AUDIO_ONLY, false)
 
         binding.videoTitle.text = title
         setupTopBar()
@@ -74,6 +94,38 @@ class VideoPlayerActivity : AppCompatActivity() {
         binding.fullscreenButton.setOnClickListener { toggleFullscreen() }
         binding.pipButton.setOnClickListener { enterPictureInPicture() }
         binding.speedButton.setOnClickListener { showOptionsMenu() }
+        binding.audioOnlyButton.setOnClickListener { toggleAudioOnly() }
+        binding.centerPlayPauseButton.setOnClickListener { togglePlayback() }
+        binding.seekBackwardButton.setOnClickListener { seekBy(-SEEK_BACKWARD_MS) }
+        binding.seekForwardButton.setOnClickListener { seekBy(SEEK_FORWARD_MS) }
+        binding.favoriteButton.setOnClickListener { toggleFavorite() }
+        binding.shareButton.setOnClickListener { shareVideo() }
+        binding.settingsButton.setOnClickListener { showOptionsMenu() }
+        binding.captionsButton.setOnClickListener { toggleCaptions() }
+        binding.videoSeekBar.setOnSeekBarChangeListener(
+            object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
+                    if (fromUser) {
+                        val duration = player?.duration ?: return
+                        if (duration > 0L) {
+                            binding.positionLabel.text = formatTime(duration * progress / 1000L)
+                        }
+                    }
+                }
+
+                override fun onStartTrackingTouch(seekBar: SeekBar) {
+                    mainHandler.removeCallbacks(hideControlsTask)
+                }
+
+                override fun onStopTrackingTouch(seekBar: SeekBar) {
+                    val duration = player?.duration ?: return
+                    if (duration > 0L) {
+                        player?.seekTo(duration * seekBar.progress / 1000L)
+                    }
+                    scheduleControlsHide()
+                }
+            }
+        )
         setupGestures()
 
         if (uri == null) {
@@ -81,33 +133,43 @@ class VideoPlayerActivity : AppCompatActivity() {
             return
         }
 
-        pausedMusicOnEntry = MusicPlayerRemote.isPlaying
+        pausedMusicOnEntry =
+            savedInstanceState?.getBoolean(KEY_PAUSED_MUSIC_ON_ENTRY)
+                ?: MusicPlayerRemote.isPlaying
         if (pausedMusicOnEntry) {
             MusicPlayerRemote.pauseSong()
         }
 
-        resumePosition = getResumePosition(uri)
         player = ExoPlayer.Builder(this).build().also { exoPlayer ->
             binding.playerView.player = exoPlayer
             binding.playerView.keepScreenOn = true
             binding.playerView.controllerShowTimeoutMs = 3000
-            binding.playerView.showController()
-            exoPlayer.setMediaItem(MediaItem.fromUri(uri), resumePosition.coerceAtLeast(0L))
-            exoPlayer.repeatMode = Player.REPEAT_MODE_OFF
-            exoPlayer.playWhenReady = true
-            exoPlayer.prepare()
-            exoPlayer.play()
+            prepareVideo(exoPlayer, uri)
+            exoPlayer.addListener(object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    updatePlayPauseButton()
+                    if (isPlaying) scheduleControlsHide()
+                }
+
+                override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) {
+                    binding.speedButton.text = "${playbackParameters.speed}×"
+                }
+
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    updateVideoMetadata()
+                }
+            })
         }
 
-        val aspectWidth = if (width > 0) width else 16
-        val aspectHeight = if (height > 0) height else 9
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            setPictureInPictureParams(
-                PictureInPictureParams.Builder()
-                    .setAspectRatio(createPipAspectRatio(aspectWidth, aspectHeight))
-                    .build()
-            )
-        }
+        updatePictureInPictureAspectRatio(width, height)
+        binding.bottomVideoTitle.text = title
+        binding.audioOnlyButton.isSelected = audioOnly
+        updateFavoriteButton()
+        updateVideoMetadata()
+        updateSwipeCue()
+        updateOrientationChrome(resources.configuration.orientation)
+        loadPlaylistAsync()
+        scheduleControlsHide()
 
         onBackPressedDispatcher.addCallback(
             this,
@@ -119,6 +181,60 @@ class VideoPlayerActivity : AppCompatActivity() {
         )
     }
 
+    private fun prepareVideo(exoPlayer: ExoPlayer, uri: Uri) {
+        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, audioOnly)
+            .build()
+        exoPlayer.setMediaItem(
+            MediaItem.fromUri(uri),
+            getResumePosition(uri).coerceAtLeast(0L)
+        )
+        exoPlayer.repeatMode = Player.REPEAT_MODE_OFF
+        exoPlayer.prepare()
+        exoPlayer.play()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val uri = getParcelableExtra(EXTRA_VIDEO_URI) ?: intent.data ?: return
+        saveResumePosition()
+        videoUri = uri
+        audioOnly = intent.getBooleanExtra(EXTRA_AUDIO_ONLY, false)
+        binding.audioOnlyButton.isSelected = audioOnly
+        binding.videoTitle.text = intent.getStringExtra(EXTRA_VIDEO_TITLE)
+            ?.takeIf { it.isNotBlank() }
+            ?: uri.let(::getVideoTitle)
+        updateVideoMetadata()
+        updatePictureInPictureAspectRatio(
+            intent.getIntExtra(EXTRA_VIDEO_WIDTH, 0),
+            intent.getIntExtra(EXTRA_VIDEO_HEIGHT, 0)
+        )
+        resumeVideoOnReturn = false
+        player?.let { prepareVideo(it, uri) }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(KEY_PAUSED_MUSIC_ON_ENTRY, pausedMusicOnEntry)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun updatePictureInPictureAspectRatio(width: Int, height: Int) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            setPictureInPictureParams(
+                PictureInPictureParams.Builder()
+                    .setAspectRatio(
+                        createPipAspectRatio(
+                            width.takeIf { it > 0 } ?: 16,
+                            height.takeIf { it > 0 } ?: 9
+                        )
+                    )
+                    .build()
+            )
+        }
+    }
+
     private fun setupTopBar() {
         val padding = (12 * resources.displayMetrics.density).toInt()
         ViewCompat.setOnApplyWindowInsetsListener(binding.overlayControls) { view, insets ->
@@ -128,13 +244,18 @@ class VideoPlayerActivity : AppCompatActivity() {
             view.setPadding(padding + bars.left, padding + bars.top, padding + bars.right, padding)
             insets
         }
-        binding.playerView.setControllerVisibilityListener(
-            PlayerView.ControllerVisibilityListener { visibility ->
-                if (!isLocked && !isInPictureInPictureMode) {
-                    binding.overlayControls.visibility = visibility
-                }
-            }
-        )
+        ViewCompat.setOnApplyWindowInsetsListener(binding.bottomScrim) { view, insets ->
+            val bottom = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            ).bottom
+            view.setPadding(
+                view.paddingLeft,
+                view.paddingTop,
+                view.paddingRight,
+                (18 * resources.displayMetrics.density).toInt() + bottom
+            )
+            insets
+        }
     }
 
     @android.annotation.SuppressLint("ClickableViewAccessibility")
@@ -166,11 +287,7 @@ class VideoPlayerActivity : AppCompatActivity() {
 
                 override fun onSingleTapConfirmed(e: android.view.MotionEvent): Boolean {
                     if (!isLocked) {
-                        if (binding.playerView.isControllerFullyVisible) {
-                            binding.playerView.hideController()
-                        } else {
-                            binding.playerView.showController()
-                        }
+                        setControlsVisible(!controlsVisible)
                     }
                     return true
                 }
@@ -195,7 +312,7 @@ class VideoPlayerActivity : AppCompatActivity() {
                     val start = e1 ?: return false
                     val dx = e2.x - start.x
                     val dy = e2.y - start.y
-                    if (isLocked || !isPortrait() ||
+                    if (isLocked ||
                         kotlin.math.abs(dy) < kotlin.math.abs(dx) ||
                         kotlin.math.abs(dy) < binding.playerView.height / 8
                     ) {
@@ -252,9 +369,204 @@ class VideoPlayerActivity : AppCompatActivity() {
         resources.configuration.orientation ==
             android.content.res.Configuration.ORIENTATION_PORTRAIT
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateOrientationChrome(newConfig.orientation)
+        binding.playerView.requestLayout()
+        binding.bottomScrim.requestLayout()
+    }
+
+    private fun updateOrientationChrome(orientation: Int) {
+        isFullscreen = orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (isFullscreen) enterImmersiveMode() else exitImmersiveMode()
+        binding.fullscreenButton.setImageResource(
+            if (isFullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen
+        )
+        updateSwipeCue()
+    }
+
+    private fun setControlsVisible(visible: Boolean) {
+        if (isLocked || isInPictureInPictureMode) return
+        controlsVisible = visible
+        val views = listOf(
+            binding.overlayControls,
+            binding.centerControls,
+            binding.bottomScrim,
+            binding.swipeCue
+        )
+        views.forEach { view ->
+            if (visible) {
+                view.animate().cancel()
+                view.isVisible = true
+                view.alpha = 0f
+                view.animate().alpha(1f).setDuration(CONTROLS_ANIMATION_MS).start()
+            } else {
+                view.animate().cancel()
+                view.animate().alpha(0f).setDuration(CONTROLS_ANIMATION_MS)
+                    .withEndAction { view.isVisible = false }
+                    .start()
+            }
+        }
+        if (visible) scheduleControlsHide() else mainHandler.removeCallbacks(hideControlsTask)
+    }
+
+    private fun scheduleControlsHide() {
+        mainHandler.removeCallbacks(hideControlsTask)
+        if (controlsVisible) {
+            mainHandler.postDelayed(hideControlsTask, CONTROLS_HIDE_DELAY_MS)
+        }
+    }
+
+    private fun updateSwipeCue() {
+        binding.swipeCue.isVisible = isPortrait() && controlsVisible && !isLocked
+    }
+
+    private fun togglePlayback() {
+        val exoPlayer = player ?: return
+        if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+        updatePlayPauseButton()
+        scheduleControlsHide()
+    }
+
+    private fun updatePlayPauseButton() {
+        binding.centerPlayPauseButton.setImageResource(
+            if (player?.isPlaying == true) R.drawable.ic_pause_white_48dp
+            else R.drawable.ic_play_arrow_white_48dp
+        )
+    }
+
+    private fun seekBy(offsetMs: Long) {
+        val exoPlayer = player ?: return
+        val duration = exoPlayer.duration
+        val target = (exoPlayer.currentPosition + offsetMs).coerceAtLeast(0L)
+        exoPlayer.seekTo(if (duration > 0L) target.coerceAtMost(duration) else target)
+        updatePlaybackProgress()
+        scheduleControlsHide()
+    }
+
+    private fun updatePlaybackProgress() {
+        val exoPlayer = player ?: return
+        val duration = exoPlayer.duration
+        val position = exoPlayer.currentPosition.coerceAtLeast(0L)
+        binding.positionLabel.text = formatTime(position)
+        binding.durationLabel.text =
+            if (duration > 0L) formatTime(duration) else "--:--"
+        binding.videoSeekBar.progress =
+            if (duration > 0L) (position * 1000L / duration).toInt().coerceIn(0, 1000) else 0
+        updatePlayPauseButton()
+    }
+
+    private fun formatTime(timeMs: Long): String {
+        val totalSeconds = (timeMs / 1000L).coerceAtLeast(0L)
+        val hours = totalSeconds / 3600L
+        val minutes = totalSeconds % 3600L / 60L
+        val seconds = totalSeconds % 60L
+        return if (hours > 0L) {
+            String.format(java.util.Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(java.util.Locale.ROOT, "%02d:%02d", minutes, seconds)
+        }
+    }
+
+    private fun updateVideoMetadata() {
+        val uri = videoUri ?: return
+        val title = binding.videoTitle.text
+        binding.bottomVideoTitle.text = title
+        val index = playlist.indexOfFirst { it.lastPathSegment == uri.lastPathSegment }
+        binding.counterLabel.text = getString(
+            R.string.video_position_counter,
+            if (index >= 0) index + 1 else 1,
+            playlist.size.coerceAtLeast(1)
+        )
+        updateFavoriteButton()
+    }
+
+    private fun toggleAudioOnly() {
+        val uri = videoUri ?: return
+        saveResumePosition()
+        audioOnly = !audioOnly
+        binding.audioOnlyButton.isSelected = audioOnly
+        player?.let { prepareVideo(it, uri) }
+        scheduleControlsHide()
+    }
+
+    private fun toggleFavorite() {
+        val id = videoUri?.lastPathSegment?.toLongOrNull() ?: return
+        val preferences = getSharedPreferences(
+            VideosViewModel.PREFERENCES,
+            Context.MODE_PRIVATE
+        )
+        val favoriteIds = preferences.getStringSet(
+            VideosViewModel.KEY_FAVORITES,
+            emptySet()
+        ).orEmpty().toMutableSet()
+        if (!favoriteIds.add(id.toString())) favoriteIds.remove(id.toString())
+        preferences.edit().putStringSet(VideosViewModel.KEY_FAVORITES, favoriteIds).apply()
+        updateFavoriteButton()
+        showHint(
+            getString(
+                if (id.toString() in favoriteIds) R.string.action_add_to_favorites
+                else R.string.action_remove_from_favorites
+            )
+        )
+    }
+
+    private fun updateFavoriteButton() {
+        val id = videoUri?.lastPathSegment?.toLongOrNull()
+        val favoriteIds = getSharedPreferences(
+            VideosViewModel.PREFERENCES,
+            Context.MODE_PRIVATE
+        ).getStringSet(VideosViewModel.KEY_FAVORITES, emptySet()).orEmpty()
+        val isFavorite = id?.toString() in favoriteIds
+        binding.favoriteButton.setImageResource(
+            if (isFavorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border
+        )
+        binding.favoriteButton.contentDescription = getString(
+            if (isFavorite) R.string.action_remove_from_favorites
+            else R.string.action_add_to_favorites
+        )
+    }
+
+    private fun shareVideo() {
+        val uri = videoUri ?: return
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = "video/*"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(intent, getString(R.string.share_video)))
+    }
+
+    private fun toggleCaptions() {
+        val exoPlayer = player ?: return
+        val isDisabled = exoPlayer.trackSelectionParameters
+            .getTrackTypeDisabled(C.TRACK_TYPE_TEXT)
+        exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
+            .buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !isDisabled)
+            .build()
+        showHint(
+            if (isDisabled) getString(R.string.video_captions_enabled)
+            else getString(R.string.video_captions_disabled)
+        )
+    }
+
     private fun loadPlaylist(): List<Uri> = runCatching {
         val collection = android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         val videos = mutableListOf<Uri>()
+        val hiddenVideoIds = getSharedPreferences(
+            VideosViewModel.PREFERENCES,
+            Context.MODE_PRIVATE
+        ).getStringSet(VideosViewModel.KEY_HIDDEN, emptySet())
+            .orEmpty()
+        val preferences = getSharedPreferences(VideosViewModel.PREFERENCES, Context.MODE_PRIVATE)
+        val customOrder = preferences.getBoolean(VideosViewModel.KEY_CUSTOM_ORDER, false)
+        val savedOrder = preferences.getString(VideosViewModel.KEY_VIDEO_ORDER, "")
+            .orEmpty()
+            .split(',')
+            .mapNotNull(String::toLongOrNull)
+            .withIndex()
+            .associate { it.value to it.index }
         contentResolver.query(
             collection,
             arrayOf(android.provider.MediaStore.Video.Media._ID),
@@ -263,11 +575,27 @@ class VideoPlayerActivity : AppCompatActivity() {
             android.provider.MediaStore.Video.Media.DATE_ADDED + " DESC"
         )?.use { cursor ->
             while (cursor.moveToNext()) {
-                videos.add(android.content.ContentUris.withAppendedId(collection, cursor.getLong(0)))
+                val id = cursor.getLong(0)
+                if (id.toString() !in hiddenVideoIds) {
+                    videos.add(android.content.ContentUris.withAppendedId(collection, id))
+                }
+            }
+        }
+        if (customOrder) {
+            videos.sortBy {
+                it.lastPathSegment?.toLongOrNull()?.let(savedOrder::get) ?: Int.MAX_VALUE
             }
         }
         videos
     }.getOrDefault(emptyList())
+
+    private fun loadPlaylistAsync() {
+        lifecycleScope.launch {
+            val videos = withContext(Dispatchers.IO) { loadPlaylist() }
+            playlist = videos
+            updateVideoMetadata()
+        }
+    }
 
     private fun playAdjacent(step: Int) {
         val exoPlayer = player ?: return
@@ -280,13 +608,11 @@ class VideoPlayerActivity : AppCompatActivity() {
         }
         saveResumePosition()
         videoUri = next
-        resumePosition = getResumePosition(next)
         binding.videoTitle.text = getVideoTitle(next)
-        exoPlayer.setMediaItem(MediaItem.fromUri(next), resumePosition.coerceAtLeast(0L))
-        exoPlayer.prepare()
-        exoPlayer.play()
+        prepareVideo(exoPlayer, next)
         binding.playerView.translationY = step * binding.playerView.height.toFloat()
         binding.playerView.animate().translationY(0f).setDuration(250L).start()
+        scheduleControlsHide()
     }
 
     private fun showHint(text: String) {
@@ -351,15 +677,25 @@ class VideoPlayerActivity : AppCompatActivity() {
 
     private fun setLocked(locked: Boolean) {
         isLocked = locked
-        binding.overlayControls.visibility = if (locked) View.GONE else View.VISIBLE
-        binding.playerView.useController = !locked
+        val controls = listOf(
+            binding.overlayControls,
+            binding.centerControls,
+            binding.bottomScrim,
+            binding.swipeCue
+        )
+        controls.forEach { it.visibility = if (locked) View.GONE else View.VISIBLE }
+        binding.playerView.useController = false
         if (locked) {
-            binding.playerView.hideController()
+            mainHandler.removeCallbacks(hideControlsTask)
             android.widget.Toast.makeText(
                 this,
                 "الشاشة مقفولة، اضغط رجوع للفتح",
                 android.widget.Toast.LENGTH_LONG
             ).show()
+        } else {
+            controlsVisible = true
+            updateSwipeCue()
+            scheduleControlsHide()
         }
     }
 
@@ -426,8 +762,8 @@ class VideoPlayerActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
         ) {
-            val width = intent.getIntExtra(EXTRA_VIDEO_WIDTH, 16).coerceAtLeast(1)
-            val height = intent.getIntExtra(EXTRA_VIDEO_HEIGHT, 9).coerceAtLeast(1)
+            val width = intent.getIntExtra(EXTRA_VIDEO_WIDTH, 0).takeIf { it > 0 } ?: 16
+            val height = intent.getIntExtra(EXTRA_VIDEO_HEIGHT, 0).takeIf { it > 0 } ?: 9
             enterPictureInPictureMode(
                 PictureInPictureParams.Builder()
                     .setAspectRatio(createPipAspectRatio(width, height))
@@ -441,9 +777,18 @@ class VideoPlayerActivity : AppCompatActivity() {
         newConfig: android.content.res.Configuration
     ) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
-        binding.overlayControls.visibility =
-            if (isInPictureInPictureMode || isLocked) View.GONE else View.VISIBLE
-        binding.playerView.useController = !isInPictureInPictureMode && !isLocked
+        binding.playerView.useController = isInPictureInPictureMode
+        if (isInPictureInPictureMode || isLocked) {
+            listOf(
+                binding.overlayControls,
+                binding.centerControls,
+                binding.bottomScrim,
+                binding.swipeCue
+            ).forEach { it.visibility = View.GONE }
+        } else {
+            controlsVisible = true
+            setControlsVisible(true)
+        }
     }
 
     override fun onUserLeaveHint() {
@@ -520,13 +865,18 @@ class VideoPlayerActivity : AppCompatActivity() {
     // Pause in onStop, not onPause: the activity is paused but still visible in picture-in-picture
     override fun onStart() {
         super.onStart()
+        mainHandler.removeCallbacks(progressUpdateTask)
+        mainHandler.post(progressUpdateTask)
         if (resumeVideoOnReturn) {
             player?.play()
             resumeVideoOnReturn = false
         }
+        scheduleControlsHide()
     }
 
     override fun onStop() {
+        mainHandler.removeCallbacks(progressUpdateTask)
+        mainHandler.removeCallbacks(hideControlsTask)
         saveResumePosition()
         resumeVideoOnReturn = player?.playWhenReady == true
         player?.pause()
@@ -534,12 +884,14 @@ class VideoPlayerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(progressUpdateTask)
+        mainHandler.removeCallbacks(hideControlsTask)
         saveResumePosition()
         binding.root.removeCallbacks(sleepTask)
         binding.playerView.player = null
         player?.release()
         player = null
-        if (pausedMusicOnEntry) {
+        if (pausedMusicOnEntry && !isChangingConfigurations) {
             MusicPlayerRemote.resumePlaying()
         }
         super.onDestroy()
@@ -550,6 +902,13 @@ class VideoPlayerActivity : AppCompatActivity() {
         const val EXTRA_VIDEO_TITLE = "extra_video_title"
         const val EXTRA_VIDEO_WIDTH = "extra_video_width"
         const val EXTRA_VIDEO_HEIGHT = "extra_video_height"
+        const val EXTRA_AUDIO_ONLY = "extra_audio_only"
         private const val PREFS = "retro_plus_video_player"
+        private const val KEY_PAUSED_MUSIC_ON_ENTRY = "paused_music_on_entry"
+        private const val PROGRESS_UPDATE_INTERVAL_MS = 500L
+        private const val CONTROLS_HIDE_DELAY_MS = 3_000L
+        private const val CONTROLS_ANIMATION_MS = 180L
+        private const val SEEK_BACKWARD_MS = 5_000L
+        private const val SEEK_FORWARD_MS = 15_000L
     }
 }

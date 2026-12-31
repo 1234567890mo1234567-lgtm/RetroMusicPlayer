@@ -9,6 +9,12 @@
         app:showAsAction="ifRoom" />
 
     <item
+        android:id="@+id/action_done_reordering"
+        android:title="@string/done"
+        android:visible="false"
+        app:showAsAction="ifRoom" />
+
+    <item
         android:id="@+id/action_download_link"
         android:title="@string/download_from_link"
         app:showAsAction="never" />

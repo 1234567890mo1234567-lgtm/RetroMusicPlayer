@@ -158,7 +158,7 @@ private val viewModules = module {
     }
 
     viewModel {
-        VideosViewModel(get())
+        VideosViewModel(get(), androidContext())
     }
 
     viewModel { (albumId: Long) ->
