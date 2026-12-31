@@ -147,47 +147,68 @@
             android:progressDrawable="@drawable/bg_ios_progress"
             android:visibility="gone" />
 
-        <!-- Floating bottom frosted capsule anchored above the mini-player dock -->
+        <!-- Side rail: drag the handle to change side, tap it to fold -->
         <LinearLayout
             android:id="@+id/viewerCapsule"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom|center_horizontal"
-            android:layout_marginBottom="16dp"
+            android:layout_gravity="bottom|left"
+            android:layout_margin="8dp"
             android:background="@drawable/bg_ios_capsule_dock"
             android:elevation="8dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="4dp">
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="2dp">
 
             <ImageButton
-                android:id="@+id/btnHome"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:id="@+id/railHandle"
+                android:layout_width="44dp"
+                android:layout_height="40dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/web_home"
-                android:src="@drawable/ic_home"
+                android:contentDescription="@string/web_rail_toggle"
+                android:src="@drawable/ic_drag_handle"
                 app:tint="@color/ios_text_primary" />
 
-            <ImageButton
-                android:id="@+id/btnRefresh"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginHorizontal="6dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/web_refresh"
-                android:src="@drawable/ic_refresh"
-                app:tint="@color/ios_text_primary" />
+            <LinearLayout
+                android:id="@+id/railActions"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
 
-            <ImageButton
-                android:id="@+id/btnDownload"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/web_download"
-                android:src="@drawable/ic_download"
-                app:tint="@color/ios_accent_cyan" />
+                <ImageButton
+                    android:id="@+id/btnHome"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/web_home"
+                    android:src="@drawable/ic_home"
+                    app:tint="@color/ios_text_primary" />
+                <ImageButton
+                    android:id="@+id/btnRefresh"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/web_refresh"
+                    android:src="@drawable/ic_refresh"
+                    app:tint="@color/ios_text_primary" />
+                <ImageButton
+                    android:id="@+id/btnDownload"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/web_download"
+                    android:src="@drawable/ic_download"
+                    app:tint="@color/ios_accent_cyan" />
+                <ImageButton
+                    android:id="@+id/btnPlayer"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/mini_player_restore"
+                    android:src="@drawable/ic_audiotrack"
+                    android:visibility="gone"
+                    app:tint="@color/ios_text_primary" />
+            </LinearLayout>
         </LinearLayout>
     </FrameLayout>
 </FrameLayout>
