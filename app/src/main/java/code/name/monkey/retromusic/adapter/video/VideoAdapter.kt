@@ -137,21 +137,16 @@ class VideoAdapter(
             binding.menu.isVisible = !moveMode
             if (layoutMode != VideoLayoutMode.LIST) {
                 (binding.thumbnail.layoutParams as? ConstraintLayout.LayoutParams)?.let { params ->
-                    // Clamped so that one tall clip cannot stretch its whole row
-                    val ratio = if (video.width > 0 && video.height > 0) {
-                        (video.width / video.height.toFloat()).coerceIn(0.75f, 1.78f)
-                    } else {
-                        1.78f
-                    }
+                    // Fixed shape keeps every card in a row the same height
                     params.dimensionRatio =
-                        if (layoutMode == VideoLayoutMode.SPACIOUS) ratio.toString() else "1"
+                        if (layoutMode == VideoLayoutMode.SPACIOUS) "16:9" else "1"
                     binding.thumbnail.layoutParams = params
                 }
             }
 
             Glide.with(binding.thumbnail)
                 .load(video.contentUri)
-                .centerCrop()
+                .fitCenter()
                 .placeholder(R.drawable.ic_video_library)
                 .error(R.drawable.ic_video_library)
                 .into(binding.thumbnail)
