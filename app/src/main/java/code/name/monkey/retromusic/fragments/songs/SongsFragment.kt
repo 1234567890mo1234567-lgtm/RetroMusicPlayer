@@ -14,6 +14,10 @@
  */
 package code.name.monkey.retromusic.fragments.songs
 
+import com.google.android.material.radiobutton.MaterialRadioButton
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import android.widget.RadioGroup
+import android.view.View
 import android.os.Bundle
 import android.view.*
 import androidx.annotation.LayoutRes
@@ -108,17 +112,32 @@ class SongsFragment : AbsRecyclerViewCustomGridSizeFragment<SongAdapter, GridLay
             cozy -> 1
             else -> 0
         }
-        com.google.android.material.dialog.MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.layout_choose)
-            .setSingleChoiceItems(labels, current) { dialog, which ->
+        // A sheet from the bottom, closed by dragging it down
+        val sheet = BottomSheetDialog(requireContext())
+        val group = RadioGroup(sheet.context).apply {
+            val space = (20 * resources.displayMetrics.density).toInt()
+            setPadding(space, space, space, space)
+        }
+        labels.forEachIndexed { which, label ->
+            val option = MaterialRadioButton(sheet.context).apply {
+                id = View.generateViewId()
+                text = label
+                textSize = 17f
+                minHeight = (52 * resources.displayMetrics.density).toInt()
+                isChecked = which == current
+            }
+            option.setOnClickListener {
                 cozy = which == 1
                 if (which >= 2) saveLayoutRes(R.layout.item_grid)
                 setAndSaveGridSize(if (which >= 2) which else 1)
                 // List and cards share a column count, so the rows must be rebuilt
                 invalidateAdapter()
-                dialog.dismiss()
+                sheet.dismiss()
             }
-            .show()
+            group.addView(option, RadioGroup.LayoutParams(-1, -2))
+        }
+        sheet.setContentView(group)
+        sheet.show()
     }
 
     override fun createAdapter(): SongAdapter {
