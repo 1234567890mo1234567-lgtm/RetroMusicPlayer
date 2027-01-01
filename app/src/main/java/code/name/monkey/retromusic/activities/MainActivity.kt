@@ -68,6 +68,7 @@ class MainActivity : AbsCastActivity() {
         const val EXPAND_PANEL = "expand_panel"
         // Not a destination, only an id for the drawer row
         private const val JUMP_ROPE_ENTRY = -2
+        private const val TELEGRAM_ENTRY = -3
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -303,7 +304,8 @@ class MainActivity : AbsCastActivity() {
             entry(R.id.action_terminal, R.string.ytdlp_terminal, R.drawable.ic_terminal),
             entry(R.id.settings_fragment, R.string.action_settings, R.drawable.ic_settings),
             entry(R.id.action_running_mode, R.string.running_mode, R.drawable.ic_run),
-            entry(JUMP_ROPE_ENTRY, R.string.jump_rope, R.drawable.ic_jump_rope)
+            entry(JUMP_ROPE_ENTRY, R.string.jump_rope, R.drawable.ic_jump_rope),
+            entry(TELEGRAM_ENTRY, R.string.download_filter_telegram, R.drawable.ic_telegram_white)
         )
         return tabs + extras.filter { extra -> tabs.none { it.id == extra.id } }
     }
@@ -313,6 +315,8 @@ class MainActivity : AbsCastActivity() {
         val current = controller.currentDestination?.id
         if (id == R.id.action_running_mode) {
             startActivity(Intent(this, RunActivity::class.java))
+        } else if (id == TELEGRAM_ENTRY) {
+            startActivity(Intent(this, TelegramLoginActivity::class.java))
         } else if (id == JUMP_ROPE_ENTRY) {
             startActivity(Intent(this, JumpRopeActivity::class.java))
         } else if (id == R.id.action_downloads && tabIndex(id) < 0) {
