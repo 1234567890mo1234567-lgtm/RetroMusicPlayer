@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.adapter.song
 
+import code.name.monkey.retromusic.extensions.attachLiquidGlassPress
 import android.content.res.ColorStateList
 import android.content.res.Resources
 import android.graphics.Typeface
@@ -213,6 +214,7 @@ open class SongAdapter(
             get() = dataSet[layoutPosition]
 
         init {
+            itemView.attachLiquidGlassPress(0.97f)
             menu?.setOnClickListener(object : SongMenuHelper.OnClickSongMenu(activity) {
                 override val song: Song
                     get() = this@ViewHolder.song
