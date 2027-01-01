@@ -1,5 +1,5 @@
 diff --git a/app/build.gradle.kts b/app/build.gradle.kts
-index 5c71732..a1a04f2 100644
+index 5c71732b7..a1a04f218 100644
 --- a/app/build.gradle.kts
 +++ b/app/build.gradle.kts
 @@ -27,6 +27,8 @@ android {
@@ -12,7 +12,7 @@ index 5c71732..a1a04f2 100644
      }
      val signingProperties = getProperties("retro.properties")
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 0583886..ef36dd8 100644
+index 058388629..ef36dd8bc 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -29,6 +29,7 @@
@@ -39,7 +39,7 @@ index 0583886..ef36dd8 100644
          <activity android:name=".activities.tageditor.SongTagEditorActivity" />
          <activity android:name=".activities.SupportDevelopmentActivity" />
 diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/MainActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/MainActivity.kt
-index ae3511d..b3b547f 100644
+index ae3511ddf..b3b547f50 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/activities/MainActivity.kt
 +++ b/app/src/main/java/code/name/monkey/retromusic/activities/MainActivity.kt
 @@ -68,6 +68,7 @@ class MainActivity : AbsCastActivity() {
@@ -69,8 +69,61 @@ index ae3511d..b3b547f 100644
          } else if (id == JUMP_ROPE_ENTRY) {
              startActivity(Intent(this, JumpRopeActivity::class.java))
          } else if (id == R.id.action_downloads && tabIndex(id) < 0) {
+diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/RunActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/RunActivity.kt
+index 6b11f3adf..b2934ce40 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/activities/RunActivity.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/activities/RunActivity.kt
+@@ -357,6 +357,32 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
+         binding.ring.setPulsing(true)
+         lastCheer = -1L
+         handler.post(tick)
++        showLockCard()
++    }
++
++    // The system clock keeps this card counting while the screen is locked
++    private fun showLockCard() {
++        val manager = androidx.core.app.NotificationManagerCompat.from(this)
++        manager.createNotificationChannel(
++            androidx.core.app.NotificationChannelCompat.Builder("run_live", 2)
++                .setName(getString(R.string.run_card_title))
++                .build()
++        )
++        val open = android.app.PendingIntent.getActivity(
++            this, 7, android.content.Intent(this, RunActivity::class.java)
++                .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP),
++            android.app.PendingIntent.FLAG_IMMUTABLE
++        )
++        val card = androidx.core.app.NotificationCompat.Builder(this, "run_live")
++            .setSmallIcon(android.R.drawable.ic_media_play)
++            .setContentTitle(getString(R.string.run_card_title))
++            .setContentIntent(open)
++            .setOngoing(true)
++            .setUsesChronometer(true)
++            .setWhen(System.currentTimeMillis() - elapsed())
++            .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC)
++            .build()
++        runCatching { manager.notify(7321, card) }
+     }
+ 
+     private fun pause() {
+@@ -366,6 +392,7 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
+     }
+ 
+     private fun stopClock() {
++        androidx.core.app.NotificationManagerCompat.from(this).cancel(7321)
+         elapsedBefore = elapsed()
+         running = false
+         stepsBefore = steps
+@@ -565,6 +592,7 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
+     }
+ 
+     override fun onDestroy() {
++        androidx.core.app.NotificationManagerCompat.from(this).cancel(7321)
+         handler.removeCallbacksAndMessages(null)
+         sensorManager.unregisterListener(this)
+         super.onDestroy()
 diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/RunLog.kt b/app/src/main/java/code/name/monkey/retromusic/activities/RunLog.kt
-index af0c95c..5b8a9f4 100644
+index af0c95c92..5b8a9f4d5 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/activities/RunLog.kt
 +++ b/app/src/main/java/code/name/monkey/retromusic/activities/RunLog.kt
 @@ -163,6 +163,11 @@ class RunLog(private val activity: AppCompatActivity) : SensorEventListener {
@@ -87,7 +140,7 @@ index af0c95c..5b8a9f4 100644
  
 diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/TelegramLoginActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/TelegramLoginActivity.kt
 new file mode 100644
-index 0000000..fcd363f
+index 000000000..fcd363f4f
 --- /dev/null
 +++ b/app/src/main/java/code/name/monkey/retromusic/activities/TelegramLoginActivity.kt
 @@ -0,0 +1,454 @@
@@ -546,9 +599,36 @@ index 0000000..fcd363f
 +    }
 +}
 diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt
-index 2e7cf47..d0f7c20 100644
+index 2e7cf471b..f66c0d1d9 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt
 +++ b/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt
+@@ -52,7 +52,7 @@ class YtDlpTerminalActivity : AppCompatActivity() {
+         binding.toolbar.setNavigationOnClickListener { finish() }
+ 
+         binding.status.setText(R.string.ytdlp_terminal_ready)
+-        setStatusBadge(getString(R.string.terminal_status_ready), "#3DDCFF")
++        setStatusBadge(getString(R.string.terminal_status_ready), "#C9C9CC")
+ 
+         listOf(
+             binding.quickButton,
+@@ -80,7 +80,7 @@ class YtDlpTerminalActivity : AppCompatActivity() {
+             binding.logCardsContainer.removeAllViews()
+             cardCount = 0
+             binding.status.setText(R.string.terminal_output_cleared)
+-            setStatusBadge(getString(R.string.terminal_status_ready), "#3DDCFF")
++            setStatusBadge(getString(R.string.terminal_status_ready), "#C9C9CC")
+         }
+         binding.queueButton.setOnClickListener {
+             TerminalOutput.openInDownloads(this, binding.commandInput.text ?: "")
+@@ -130,7 +130,7 @@ class YtDlpTerminalActivity : AppCompatActivity() {
+                 binding.status.text = result
+                 val ok = result.startsWith("exit 0")
+                 val badge = if (ok) getString(R.string.terminal_status_ok, 0) else result.take(12).uppercase()
+-                val hex = if (ok) "#32D787" else "#FF5C6C"
++                val hex = if (ok) "#BABABD" else "#FF5C6C"
+                 setStatusBadge(badge, hex)
+                 TerminalOutput.addLogCard(binding.logCardsContainer, typed, badge, hex, cardCount++, ::rerun)
+             }
 @@ -161,7 +161,10 @@ class YtDlpTerminalActivity : AppCompatActivity() {
  
                  // yt-dlp cannot read private Telegram channels, which need a signed-in account.
@@ -561,8 +641,34 @@ index 2e7cf47..d0f7c20 100644
              setStatusBadge(getString(R.string.terminal_status_failed), "#FF5C6C")
              return
          }
+@@ -220,7 +223,7 @@ class YtDlpTerminalActivity : AppCompatActivity() {
+                 }
+                 val ok = response.exitCode == 0
+                 val badge = getString(R.string.terminal_status_ok, response.exitCode)
+-                val hex = if (ok) "#32D787" else "#FFB340"
++                val hex = if (ok) "#BABABD" else "#FFB340"
+                 setStatusBadge(badge, hex)
+                 TerminalOutput.addLogCard(binding.logCardsContainer, typed, badge, hex, cardCount++, ::rerun)
+                 binding.status.text = getString(
+diff --git a/app/src/main/java/code/name/monkey/retromusic/adapter/downloads/DownloadQueueAdapter.kt b/app/src/main/java/code/name/monkey/retromusic/adapter/downloads/DownloadQueueAdapter.kt
+index 0f773d96b..a99bd2dac 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/adapter/downloads/DownloadQueueAdapter.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/adapter/downloads/DownloadQueueAdapter.kt
+@@ -83,10 +83,10 @@ class DownloadQueueAdapter(
+ 
+             val color = Color.parseColor(
+                 when (item.status) {
+-                    DownloadStatus.COMPLETED -> "#32D787"
++                    DownloadStatus.COMPLETED -> "#BABABD"
+                     DownloadStatus.PAUSED -> "#FFB340"
+                     DownloadStatus.FAILED, DownloadStatus.CANCELLED -> "#FF5C6C"
+-                    else -> "#3DDCFF"
++                    else -> "#C9C9CC"
+                 }
+             )
+             binding.badge.setTextColor(color)
 diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadForm.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadForm.kt
-index f053083..e2697cc 100644
+index f05308336..e2697cc79 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadForm.kt
 +++ b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadForm.kt
 @@ -72,6 +72,13 @@ class DownloadForm(
@@ -579,8 +685,93 @@ index f053083..e2697cc 100644
          val uri = Uri.parse(url)
          if (uri.scheme !in setOf("http", "https") || uri.host.isNullOrBlank()) {
              binding.urlLayout.error = context.getString(R.string.download_url_invalid)
+diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueService.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueService.kt
+index 4df956de1..a8717bfc2 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueService.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueService.kt
+@@ -32,8 +32,8 @@ import kotlinx.coroutines.withContext
+ class DownloadQueueService : Service() {
+ 
+     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+-    private var worker: Job? = null
+-    private var activeId: String? = null
++    private val workers = mutableListOf<Job>()
++    private val activeIds = mutableSetOf<String>()
+ 
+     override fun onCreate() {
+         super.onCreate()
+@@ -79,10 +79,12 @@ class DownloadQueueService : Service() {
+     }
+ 
+     private fun processQueue() {
+-        if (worker?.isActive == true) return
+-        worker = serviceScope.launch {
++        workers.removeAll { !it.isActive }
++        while (workers.size < 2) workers += serviceScope.launch {
+             while (true) {
+-                val item = DownloadQueueStore.nextQueued() ?: break
++                val item = DownloadQueueStore.all().firstOrNull {
++                    it.status == DownloadStatus.QUEUED && it.id !in activeIds
++                } ?: break
+                 val wifiOnly = getSharedPreferences("retro_plus_download_options", MODE_PRIVATE)
+                     .getBoolean("wifi_only", false)
+                 if (wifiOnly && getSystemService(android.net.ConnectivityManager::class.java)
+@@ -96,7 +98,7 @@ class DownloadQueueService : Service() {
+                     }
+                     continue
+                 }
+-                activeId = item.id
++                activeIds.add(item.id)
+                 DownloadQueueStore.update(item.id) {
+                     it.copy(status = DownloadStatus.DOWNLOADING, statusText = "")
+                 }
+@@ -127,12 +129,14 @@ class DownloadQueueService : Service() {
+                         }
+                     }
+                 } finally {
+-                    activeId = null
++                    activeIds.remove(item.id)
+                     updateNotification()
+                 }
+             }
+-            stopForeground(STOP_FOREGROUND_REMOVE)
+-            stopSelf()
++            if (activeIds.isEmpty()) {
++                stopForeground(STOP_FOREGROUND_REMOVE)
++                stopSelf()
++            }
+         }
+     }
+ 
+@@ -201,7 +205,7 @@ class DownloadQueueService : Service() {
+         DownloadQueueStore.update(id) {
+             it.copy(status = DownloadStatus.PAUSED, statusText = "")
+         }
+-        if (activeId == id) {
++        if (id in activeIds) {
+             YoutubeDL.getInstance().destroyProcessById(PROCESS_PREFIX + id)
+         }
+     }
+@@ -211,7 +215,7 @@ class DownloadQueueService : Service() {
+         DownloadQueueStore.update(id) {
+             it.copy(status = DownloadStatus.CANCELLED, statusText = "")
+         }
+-        if (activeId == id) {
++        if (id in activeIds) {
+             YoutubeDL.getInstance().destroyProcessById(PROCESS_PREFIX + id)
+         }
+     }
+@@ -283,7 +287,7 @@ class DownloadQueueService : Service() {
+             Intent(this, DownloadQueueActivity::class.java),
+             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+         )
+-        val current = activeId?.let(DownloadQueueStore::get)
++        val current = activeIds.firstOrNull()?.let(DownloadQueueStore::get)
+         val activeCount = DownloadQueueStore.all().count {
+             it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.DOWNLOADING
+         }
 diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueStore.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueStore.kt
-index ef7d1e9..d36f623 100644
+index ef7d1e9a0..d36f623ac 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueStore.kt
 +++ b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueStore.kt
 @@ -73,6 +73,13 @@ object DownloadQueueStore {
@@ -609,7 +800,7 @@ index ef7d1e9..d36f623 100644
                      storedStatus
                  }
 diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadsScreen.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadsScreen.kt
-index ce3f1d4..4d2e00a 100644
+index ce3f1d4b2..4d2e00a7f 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadsScreen.kt
 +++ b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadsScreen.kt
 @@ -21,6 +21,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
@@ -657,9 +848,26 @@ index ce3f1d4..4d2e00a 100644
          )
          binding.downloadList.layoutManager = LinearLayoutManager(context)
          binding.downloadList.adapter = adapter
+diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/TerminalOutput.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/TerminalOutput.kt
+index 8f0ab8e85..dc4b74cbd 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/downloads/TerminalOutput.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/downloads/TerminalOutput.kt
+@@ -39,10 +39,10 @@ object TerminalOutput {
+         val result = SpannableStringBuilder()
+         text.lineSequence().forEach { line ->
+             val color = when {
+-                line.startsWith("$ ") -> "#B89EFF"
++                line.startsWith("$ ") -> "#B6B6B9"
+                 line.startsWith("ERROR") -> "#FF5C6C"
+                 line.startsWith("WARNING") -> "#FFB340"
+-                line.startsWith("[download]") -> "#3DDCFF"
++                line.startsWith("[download]") -> "#C9C9CC"
+                 else -> null
+             }
+             val start = result.length
 diff --git a/app/src/main/java/code/name/monkey/retromusic/fitness/StepService.kt b/app/src/main/java/code/name/monkey/retromusic/fitness/StepService.kt
 new file mode 100644
-index 0000000..ca351bf
+index 000000000..ca351bf87
 --- /dev/null
 +++ b/app/src/main/java/code/name/monkey/retromusic/fitness/StepService.kt
 @@ -0,0 +1,89 @@
@@ -753,10 +961,109 @@ index 0000000..ca351bf
 +    }
 +}
 diff --git a/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt b/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt
-index e992d4f..0cb06f0 100644
+index e992d4fbe..3454f48fa 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt
 +++ b/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt
-@@ -176,7 +176,10 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+@@ -6,6 +6,7 @@
+  */
+ package code.name.monkey.retromusic.fragments.terminal
+ 
++import code.name.monkey.retromusic.downloads.DownloadQueueService as Service
+ import android.content.res.ColorStateList
+ import android.graphics.Color
+ import android.os.Bundle
+@@ -61,7 +62,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+         binding.toolbar.isVisible = false
+         binding.output.text = TerminalOutput.colorize(output)
+         binding.status.setText(R.string.ytdlp_terminal_ready)
+-        setStatusBadge(getString(R.string.terminal_status_ready), "#3DDCFF")
++        setStatusBadge(getString(R.string.terminal_status_ready), "#C9C9CC")
+ 
+         listOf(
+             binding.quickButton,
+@@ -74,6 +75,11 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+         ).forEach { it.attachLiquidGlassPress(0.94f) }
+ 
+         binding.runButton.setOnClickListener { runCommand() }
++        binding.consoleToggle.setOnClickListener {
++            android.transition.TransitionManager.beginDelayedTransition(binding.root as android.view.ViewGroup)
++            binding.outputScroll.isVisible = !binding.outputScroll.isVisible
++        }
++        bindDownloads()
+         binding.stopButton.setOnClickListener { stopCommand() }
+         binding.quickButton.setOnClickListener {
+             TerminalOutput.showQuick(requireContext()) { binding.commandInput.setText(it) }
+@@ -89,7 +95,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+             binding.logCardsContainer.removeAllViews()
+             cardCount = 0
+             binding.status.setText(R.string.terminal_output_cleared)
+-            setStatusBadge(getString(R.string.terminal_status_ready), "#3DDCFF")
++            setStatusBadge(getString(R.string.terminal_status_ready), "#C9C9CC")
+         }
+         binding.queueButton.setOnClickListener {
+             TerminalOutput.openInDownloads(requireContext(), binding.commandInput.text ?: "")
+@@ -129,10 +135,51 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+         runCommand()
+     }
+ 
++    private fun bindDownloads() {
++        val store = code.name.monkey.retromusic.downloads.DownloadQueueStore
++        val telegram = code.name.monkey.retromusic.activities.TelegramDownload
++        store.initialize(requireContext())
++        fun send(action: String, id: String) = startQueue(action) { putExtra(Service.EXTRA_ID, id) }
++        fun openTelegram(link: String) = startActivity(
++            android.content.Intent(requireContext(), code.name.monkey.retromusic.activities.TelegramLoginActivity::class.java)
++                .putExtra("link", link)
++        )
++        val adapter = code.name.monkey.retromusic.adapter.downloads.DownloadQueueAdapter(
++            onPause = {
++                if (it.id.startsWith("tg-")) telegram.cancel(it.id, code.name.monkey.retromusic.downloads.DownloadStatus.PAUSED)
++                else send(Service.ACTION_PAUSE, it.id)
++            },
++            onResume = { if (it.id.startsWith("tg-")) openTelegram(it.url) else send(Service.ACTION_RESUME, it.id) },
++            onRetry = { if (it.id.startsWith("tg-")) openTelegram(it.url) else send(Service.ACTION_RETRY, it.id) },
++            onCancel = { if (it.id.startsWith("tg-")) telegram.cancel(it.id) else send(Service.ACTION_CANCEL, it.id) }
++        )
++        binding.liveDownloads.adapter = adapter
++        (binding.liveDownloads.itemAnimator as? androidx.recyclerview.widget.DefaultItemAnimator)
++            ?.supportsChangeAnimations = false
++        viewLifecycleOwner.lifecycleScope.launch {
++            store.items.collect { adapter.submitList(it.asReversed().toList()) }
++        }
++    }
++
++    private fun startQueue(action: String, extras: android.content.Intent.() -> Unit) {
++        val intent = android.content.Intent(requireContext(), Service::class.java).setAction(action)
++        intent.extras()
++        androidx.core.content.ContextCompat.startForegroundService(requireContext(), intent)
++    }
++
+     private fun runCommand() {
+         if (commandJob?.isActive == true) return
+ 
+         val typed = binding.commandInput.text?.toString().orEmpty().trim()
++        // A plain link goes to the download queue, so its card shows up below
++        if (typed.startsWith("http") && !typed.any { it.isWhitespace() } && TelegramLink.parse(typed) == null) {
++            TerminalOutput.remember(requireContext(), typed)
++            appendOutput("$ $typed")
++            appendOutput(getString(R.string.console_queued))
++            binding.commandInput.setText("")
++            startQueue(Service.ACTION_ENQUEUE) { putExtra(Service.EXTRA_URL, typed) }
++            return
++        }
+         if (Shell.handles(typed)) {
+             TerminalOutput.remember(requireContext(), typed)
+             appendOutput("$ $typed")
+@@ -145,7 +192,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+                 views.status.text = result
+                 val ok = result.startsWith("exit 0")
+                 val badge = if (ok) getString(R.string.terminal_status_ok, 0) else result.take(12).uppercase()
+-                val hex = if (ok) "#32D787" else "#FF5C6C"
++                val hex = if (ok) "#BABABD" else "#FF5C6C"
+                 setStatusBadge(badge, hex)
+                 TerminalOutput.addLogCard(views.logCardsContainer, typed, badge, hex, cardCount++, ::rerun)
+             }
+@@ -176,7 +223,10 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
  
                 // yt-dlp cannot read private Telegram channels, which need a signed-in account.
          if (commandArgs.any { TelegramLink.parse(it)?.isPrivate == true }) {
@@ -768,3 +1075,463 @@ index e992d4f..0cb06f0 100644
              setStatusBadge(getString(R.string.terminal_status_failed), "#FF5C6C")
              return
          }
+@@ -237,7 +287,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+                 }
+                 val ok = response.exitCode == 0
+                 val badge = appContext.getString(R.string.terminal_status_ok, response.exitCode)
+-                val hex = if (ok) "#32D787" else "#FFB340"
++                val hex = if (ok) "#BABABD" else "#FFB340"
+                 setStatusBadge(badge, hex)
+                 _binding?.let { views ->
+                     TerminalOutput.addLogCard(views.logCardsContainer, typed, badge, hex, cardCount++, ::rerun)
+diff --git a/app/src/main/java/code/name/monkey/retromusic/views/CollapsibleEdgeNav.kt b/app/src/main/java/code/name/monkey/retromusic/views/CollapsibleEdgeNav.kt
+index f84fbff0d..b34a9f50b 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/views/CollapsibleEdgeNav.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/views/CollapsibleEdgeNav.kt
+@@ -77,7 +77,7 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
+         val bar = View(context)
+         bar.background = GradientDrawable().apply {
+             cornerRadius = dp(3).toFloat()
+-            setColor(Color.parseColor("#B33DDCFF"))
++            setColor(Color.parseColor("#B3C9C9CC"))
+         }
+         handle.addView(bar, LayoutParams(dp(HANDLE_BAR_WIDTH), dp(56), Gravity.CENTER_VERTICAL))
+         handle.contentDescription = context.getString(R.string.side_menu)
+@@ -254,7 +254,7 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
+ 
+     private fun button(entry: Entry): View {
+         val active = entry.id == selected
+-        val color = Color.parseColor(if (active) "#FF3DDCFF" else "#FFE8EEF8")
++        val color = Color.parseColor(if (active) "#FFC9C9CC" else "#FFDBDBDE")
+         return ImageView(context).apply {
+             // Icons only; the name is still read out by screen readers
+             contentDescription = entry.title
+@@ -262,7 +262,7 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
+             setPadding(dp(11), dp(11), dp(11), dp(11))
+             background = GradientDrawable().apply {
+                 shape = GradientDrawable.OVAL
+-                setColor(Color.parseColor(if (active) "#F0123A52" else "#E6141B2D"))
++                setColor(Color.parseColor(if (active) "#F039393C" else "#E61F1F22"))
+                 setStroke(dp(1), Color.parseColor("#55FFFFFF"))
+             }
+             entry.icon?.constantState?.newDrawable()?.mutate()?.let { icon ->
+diff --git a/app/src/main/java/code/name/monkey/retromusic/views/RunRingView.kt b/app/src/main/java/code/name/monkey/retromusic/views/RunRingView.kt
+index 63b817a07..658653cc4 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/views/RunRingView.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/views/RunRingView.kt
+@@ -92,7 +92,7 @@ class RunRingView @JvmOverloads constructor(
+     private companion object {
+         val ORANGE = Color.parseColor("#FF7A3D")
+         val RED = Color.parseColor("#FF3D5A")
+-        val CYAN = Color.parseColor("#3DDCFF")
+-        val MINT = Color.parseColor("#5CF2A8")
++        val CYAN = Color.parseColor("#C9C9CC")
++        val MINT = Color.parseColor("#DADADD")
+     }
+ }
+diff --git a/app/src/main/java/code/name/monkey/retromusic/views/StepsChartView.kt b/app/src/main/java/code/name/monkey/retromusic/views/StepsChartView.kt
+index d2714935a..8279308c8 100644
+--- a/app/src/main/java/code/name/monkey/retromusic/views/StepsChartView.kt
++++ b/app/src/main/java/code/name/monkey/retromusic/views/StepsChartView.kt
+@@ -45,7 +45,7 @@ class StepsChartView @JvmOverloads constructor(
+             val center = slot * position + slot / 2
+             val half = slot * 0.3f
+             val barTop = bottom - (bottom - top) * day.steps / max
+-            bar.color = Color.parseColor(if (day.steps >= goal) "#32D787" else "#3DDCFF")
++            bar.color = Color.parseColor(if (day.steps >= goal) "#BABABD" else "#C9C9CC")
+             canvas.drawRoundRect(
+                 center - half, minOf(barTop, bottom - 2 * density), center + half, bottom,
+                 4 * density, 4 * density, bar
+diff --git a/app/src/main/res/drawable-night/bg_ambient.xml b/app/src/main/res/drawable-night/bg_ambient.xml
+index 26dd08455..43185931e 100644
+--- a/app/src/main/res/drawable-night/bg_ambient.xml
++++ b/app/src/main/res/drawable-night/bg_ambient.xml
+@@ -1,20 +1,20 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+     <item>
+-        <shape><solid android:color="#FF0A0F1C" /></shape>
++        <shape><solid android:color="#FF131316" /></shape>
+     </item>
+     <item>
+         <shape>
+             <gradient android:type="radial" android:centerX="1.0" android:centerY="0.12"
+                 android:gradientRadius="320dp"
+-                android:startColor="#3314B8A6" android:endColor="#000A0F1C" />
++                android:startColor="#339F9FA2" android:endColor="#00131316" />
+         </shape>
+     </item>
+     <item>
+         <shape>
+             <gradient android:type="radial" android:centerX="0.0" android:centerY="0.78"
+                 android:gradientRadius="360dp"
+-                android:startColor="#337C3AED" android:endColor="#000A0F1C" />
++                android:startColor="#335D5D60" android:endColor="#00131316" />
+         </shape>
+     </item>
+ </layer-list>
+diff --git a/app/src/main/res/drawable/avd_splash.xml b/app/src/main/res/drawable/avd_splash.xml
+index 4e4c645fe..772dde3b5 100644
+--- a/app/src/main/res/drawable/avd_splash.xml
++++ b/app/src/main/res/drawable/avd_splash.xml
+@@ -20,7 +20,7 @@
+                 <path
+                     android:name="path"
+                     android:pathData="M 335.76 181.285 L 156.573 77.829 C 138.704 67.513 116.396 80.405 116.396 101.044 L 116.396 307.948 C 116.396 328.587 138.737 341.479 156.605 331.163 L 335.76 227.707 C 353.637 217.392 353.637 191.6 335.76 181.285 Z"
+-                    android:fillColor="#0d0754"
++                    android:fillColor="#121215"
+                     android:strokeWidth="1"/>
+                 <group android:name="group">
+                     <path
+@@ -46,19 +46,19 @@
+                     <path
+                         android:name="path_4"
+                         android:pathData="M 183.4 250.26 C 214.88 250.26 240 225.74 240 194.26 C 240 162.78 214.88 136.26 183.4 136.26 L 116.4 136.27 L 116.4 250.26 L 183.4 250.26 Z"
+-                        android:fillColor="#00f8bc"
++                        android:fillColor="#CCCCCF"
+                         android:strokeWidth="1"/>
+                 </group>
+                 <path
+                     android:name="path_5"
+                     android:pathData="M 116.396 136.268 L 116.396 250.256 L 183.521 250.256 C 190.005 250.261 196.443 249.227 202.554 247.06 L 138.616 136.268 L 116.396 136.268 Z"
+-                    android:fillColor="#00d1f7"
++                    android:fillColor="#B3B3B6"
+                     android:fillAlpha="0"
+                     android:strokeWidth="1"/>
+                 <path
+                     android:name="path_7"
+                     android:pathData="M 116.4 308.016 L 116.4 250.26 L 183.493 250.26 C 189.978 250.257 196.44 249.235 202.55 247.06 L 227.474 290.291 L 156.609 331.231 C 138.74 341.546 116.4 328.654 116.4 308.016 Z"
+-                    android:fillColor="#4e75f3"
++                    android:fillColor="#7F7F82"
+                     android:fillAlpha="0"
+                     android:strokeWidth="1"/>
+             </group>
+diff --git a/app/src/main/res/drawable/bg_chip_active.xml b/app/src/main/res/drawable/bg_chip_active.xml
+index cdd975236..6908e10ca 100644
+--- a/app/src/main/res/drawable/bg_chip_active.xml
++++ b/app/src/main/res/drawable/bg_chip_active.xml
+@@ -1,6 +1,6 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+-    <solid android:color="#FF3DDCFF" />
+-    <stroke android:width="1dp" android:color="#803DDCFF" />
++    <solid android:color="#FFC9C9CC" />
++    <stroke android:width="1dp" android:color="#80C9C9CC" />
+     <corners android:radius="20dp" />
+ </shape>
+diff --git a/app/src/main/res/drawable/bg_console_glass.xml b/app/src/main/res/drawable/bg_console_glass.xml
+index 583e27a8f..9f202d1dd 100644
+--- a/app/src/main/res/drawable/bg_console_glass.xml
++++ b/app/src/main/res/drawable/bg_console_glass.xml
+@@ -1,3 +1,3 @@
+ <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+-    <item><shape><gradient android:angle="315" android:startColor="#231A3D" android:centerColor="#0C101C" android:endColor="#0E2A36" /></shape></item>
++    <item><shape><gradient android:angle="315" android:startColor="#232326" android:centerColor="#141417" android:endColor="#2A2A2D" /></shape></item>
+ </layer-list>
+diff --git a/app/src/main/res/drawable/bg_glass_card.xml b/app/src/main/res/drawable/bg_glass_card.xml
+index 136c0c263..2ce1f3c74 100644
+--- a/app/src/main/res/drawable/bg_glass_card.xml
++++ b/app/src/main/res/drawable/bg_glass_card.xml
+@@ -1,5 +1,5 @@
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+     <corners android:radius="40dp" />
+-    <gradient android:angle="315" android:startColor="#333F2E66" android:centerColor="#1AFFFFFF" android:endColor="#2626728C" />
++    <gradient android:angle="315" android:startColor="#333C3C3F" android:centerColor="#1AFFFFFF" android:endColor="#266C6C6F" />
+     <stroke android:width="1dp" android:color="#40FFFFFF" />
+ </shape>
+diff --git a/app/src/main/res/drawable/bg_ios_capsule_dock.xml b/app/src/main/res/drawable/bg_ios_capsule_dock.xml
+index 4f7d04ff1..88e59f337 100644
+--- a/app/src/main/res/drawable/bg_ios_capsule_dock.xml
++++ b/app/src/main/res/drawable/bg_ios_capsule_dock.xml
+@@ -3,7 +3,7 @@
+     <item>
+         <shape>
+             <corners android:radius="28dp" />
+-            <solid android:color="#CC121622" />
++            <solid android:color="#CC1A1A1D" />
+             <stroke
+                 android:width="1dp"
+                 android:color="#38FFFFFF" />
+diff --git a/app/src/main/res/drawable/bg_ios_duration_pill.xml b/app/src/main/res/drawable/bg_ios_duration_pill.xml
+index f32e167df..e44cfe91e 100644
+--- a/app/src/main/res/drawable/bg_ios_duration_pill.xml
++++ b/app/src/main/res/drawable/bg_ios_duration_pill.xml
+@@ -1,7 +1,7 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+     <corners android:radius="999dp" />
+-    <solid android:color="#A60B0E17" />
++    <solid android:color="#A6121215" />
+     <stroke
+         android:width="1dp"
+         android:color="#33FFFFFF" />
+diff --git a/app/src/main/res/drawable/bg_ios_glass_pill_active.xml b/app/src/main/res/drawable/bg_ios_glass_pill_active.xml
+index 6d9db3698..994000ee1 100644
+--- a/app/src/main/res/drawable/bg_ios_glass_pill_active.xml
++++ b/app/src/main/res/drawable/bg_ios_glass_pill_active.xml
+@@ -3,9 +3,9 @@
+     <corners android:radius="999dp" />
+     <gradient
+         android:angle="315"
+-        android:endColor="#383DDCFF"
+-        android:startColor="#384C8DFF" />
++        android:endColor="#38C9C9CC"
++        android:startColor="#38929295" />
+     <stroke
+         android:width="1dp"
+-        android:color="#803DDCFF" />
++        android:color="#80C9C9CC" />
+ </shape>
+diff --git a/app/src/main/res/drawable/bg_ios_progress.xml b/app/src/main/res/drawable/bg_ios_progress.xml
+index 06e1ccedc..d50178d8f 100644
+--- a/app/src/main/res/drawable/bg_ios_progress.xml
++++ b/app/src/main/res/drawable/bg_ios_progress.xml
+@@ -12,8 +12,8 @@
+                 <corners android:radius="2dp" />
+                 <gradient
+                     android:angle="0"
+-                    android:endColor="#FF3DDCFF"
+-                    android:startColor="#FF4C8DFF" />
++                    android:endColor="#FFC9C9CC"
++                    android:startColor="#FF929295" />
+             </shape>
+         </clip>
+     </item>
+diff --git a/app/src/main/res/drawable/bg_ios_space.xml b/app/src/main/res/drawable/bg_ios_space.xml
+index b72ebd1ea..57fb3cd3f 100644
+--- a/app/src/main/res/drawable/bg_ios_space.xml
++++ b/app/src/main/res/drawable/bg_ios_space.xml
+@@ -4,9 +4,9 @@
+         <shape>
+             <gradient
+                 android:angle="315"
+-                android:centerColor="#FF0E121D"
+-                android:endColor="#FF121622"
+-                android:startColor="#FF0B0E17" />
++                android:centerColor="#FF161619"
++                android:endColor="#FF1A1A1D"
++                android:startColor="#FF121215" />
+         </shape>
+     </item>
+     <item>
+@@ -14,9 +14,9 @@
+             <gradient
+                 android:centerX="0.15"
+                 android:centerY="0.08"
+-                android:endColor="#000B0E17"
++                android:endColor="#00121215"
+                 android:gradientRadius="420dp"
+-                android:startColor="#264C8DFF"
++                android:startColor="#26929295"
+                 android:type="radial" />
+         </shape>
+     </item>
+@@ -25,9 +25,9 @@
+             <gradient
+                 android:centerX="0.88"
+                 android:centerY="0.92"
+-                android:endColor="#00121622"
++                android:endColor="#001A1A1D"
+                 android:gradientRadius="460dp"
+-                android:startColor="#1E3DDCFF"
++                android:startColor="#1EC9C9CC"
+                 android:type="radial" />
+         </shape>
+     </item>
+diff --git a/app/src/main/res/drawable/bg_ios_tile_scrim.xml b/app/src/main/res/drawable/bg_ios_tile_scrim.xml
+index 8bac33cd7..f89c5cd9d 100644
+--- a/app/src/main/res/drawable/bg_ios_tile_scrim.xml
++++ b/app/src/main/res/drawable/bg_ios_tile_scrim.xml
+@@ -2,7 +2,7 @@
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+     <gradient
+         android:angle="270"
+-        android:centerColor="#000B0E17"
+-        android:endColor="#CC0B0E17"
+-        android:startColor="#400B0E17" />
++        android:centerColor="#00121215"
++        android:endColor="#CC121215"
++        android:startColor="#40121215" />
+ </shape>
+diff --git a/app/src/main/res/drawable/bg_run.xml b/app/src/main/res/drawable/bg_run.xml
+index d169cb368..cc5def272 100644
+--- a/app/src/main/res/drawable/bg_run.xml
++++ b/app/src/main/res/drawable/bg_run.xml
+@@ -2,6 +2,6 @@
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+     <gradient
+         android:angle="270"
+-        android:endColor="#E60B0F17"
+-        android:startColor="#B3141C2B" />
++        android:endColor="#E6131316"
++        android:startColor="#B3202023" />
+ </shape>
+diff --git a/app/src/main/res/drawable/bg_video_counter.xml b/app/src/main/res/drawable/bg_video_counter.xml
+index 857bda986..ab7307384 100644
+--- a/app/src/main/res/drawable/bg_video_counter.xml
++++ b/app/src/main/res/drawable/bg_video_counter.xml
+@@ -1,5 +1,5 @@
+ <?xml version="1.0" encoding="utf-8"?>
+ <shape xmlns:android="http://schemas.android.com/apk/res/android">
+-    <solid android:color="#661A1D24" />
++    <solid android:color="#66222225" />
+     <corners android:radius="20dp" />
+ </shape>
+diff --git a/app/src/main/res/layout-land/sliding_music_panel_layout.xml b/app/src/main/res/layout-land/sliding_music_panel_layout.xml
+index ef6a2b7ef..3a1790a16 100644
+--- a/app/src/main/res/layout-land/sliding_music_panel_layout.xml
++++ b/app/src/main/res/layout-land/sliding_music_panel_layout.xml
+@@ -64,7 +64,7 @@
+         android:text="@string/mini_player_restore"
+         android:textColor="#FFFFFF"
+         android:visibility="gone"
+-        app:backgroundTint="#E60C0F16"
++        app:backgroundTint="#E6131316"
+         app:cornerRadius="24dp"
+         app:icon="@drawable/ic_audiotrack"
+         app:iconTint="#FFFFFF"
+diff --git a/app/src/main/res/layout/activity_run.xml b/app/src/main/res/layout/activity_run.xml
+index ad2d43618..1ab488de3 100644
+--- a/app/src/main/res/layout/activity_run.xml
++++ b/app/src/main/res/layout/activity_run.xml
+@@ -3,7 +3,7 @@
+     xmlns:app="http://schemas.android.com/apk/res-auto"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+-    android:background="#FF0B0F17"
++    android:background="#FF131316"
+     android:theme="@style/ThemeOverlay.Material3.Dark">
+ 
+ <ImageView
+@@ -102,7 +102,7 @@
+     android:id="@+id/phase"
+     android:layout_width="wrap_content"
+     android:layout_height="wrap_content"
+-    android:textColor="#FF3DDCFF"
++    android:textColor="#FFC9C9CC"
+     android:textSize="15sp" android:textStyle="bold" />
+ </LinearLayout>
+ </FrameLayout>
+@@ -178,7 +178,7 @@
+     android:layout_height="wrap_content"
+     android:layout_marginVertical="8dp"
+     android:max="100"
+-    app:indicatorColor="#FF5CF2A8"
++    app:indicatorColor="#FFDADADD"
+     app:trackColor="#33FFFFFF"
+     app:trackCornerRadius="4dp"
+     app:trackThickness="8dp" />
+@@ -186,7 +186,7 @@
+     android:id="@+id/stepsGoal"
+     android:layout_width="wrap_content"
+     android:layout_height="wrap_content"
+-    android:textColor="#FF5CF2A8"
++    android:textColor="#FFDADADD"
+     android:textSize="13sp" />
+ </LinearLayout>
+ 
+@@ -219,7 +219,7 @@
+     android:layout_width="match_parent"
+     android:layout_height="wrap_content"
+     android:layout_marginTop="8dp"
+-    android:progressTint="#FF3DDCFF"
++    android:progressTint="#FFC9C9CC"
+     android:thumbTint="#FFFFFFFF" />
+ 
+ <LinearLayout
+diff --git a/app/src/main/res/layout/activity_ytdlp_terminal.xml b/app/src/main/res/layout/activity_ytdlp_terminal.xml
+index 6a3d0b830..e8ebe8338 100644
+--- a/app/src/main/res/layout/activity_ytdlp_terminal.xml
++++ b/app/src/main/res/layout/activity_ytdlp_terminal.xml
+@@ -246,12 +246,30 @@
+                 android:paddingHorizontal="14dp"
+                 android:paddingVertical="10dp"
+                 android:textAlignment="viewStart"
+-                android:textColor="#E8EDF7"
++                android:textColor="#DBDBDE"
+                 android:textIsSelectable="true"
+                 android:textSize="12sp" />
+         </LinearLayout>
+     </ScrollView>
+ 
++    <TextView
++        android:id="@+id/consoleToggle"
++        android:layout_width="match_parent"
++        android:layout_height="48dp"
++        android:gravity="center_vertical"
++        android:paddingHorizontal="16dp"
++        android:text="@string/console_toggle"
++        android:textColor="@color/ios_text_primary" />
++
++    <androidx.recyclerview.widget.RecyclerView
++        android:id="@+id/liveDownloads"
++        android:layout_width="match_parent"
++        android:layout_height="0dp"
++        android:layout_weight="1.2"
++        android:clipToPadding="false"
++        android:paddingHorizontal="12dp"
++        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
++
+     <!-- Floating bottom frosted capsule input + Run/Stop button -->
+     <LinearLayout
+         android:id="@+id/bottomBar"
+@@ -321,7 +339,7 @@
+                 android:paddingHorizontal="20dp"
+                 android:text="@string/ytdlp_terminal_run"
+                 android:textAllCaps="false"
+-                android:textColor="#06131C"
++                android:textColor="#151518"
+                 android:textStyle="bold"
+                 app:cornerRadius="20dp" />
+         </LinearLayout>
+diff --git a/app/src/main/res/layout/item_video.xml b/app/src/main/res/layout/item_video.xml
+index 6cc99425f..6d90850db 100644
+--- a/app/src/main/res/layout/item_video.xml
++++ b/app/src/main/res/layout/item_video.xml
+@@ -35,7 +35,7 @@
+             android:layout_width="28dp"
+             android:layout_height="28dp"
+             android:layout_margin="8dp"
+-            android:background="#990C0F16"
++            android:background="#99131316"
+             android:contentDescription="@string/action_add_to_favorites"
+             android:padding="6dp"
+             android:visibility="gone"
+diff --git a/app/src/main/res/layout/item_video_list.xml b/app/src/main/res/layout/item_video_list.xml
+index 6dca59a39..f5ef15dc2 100644
+--- a/app/src/main/res/layout/item_video_list.xml
++++ b/app/src/main/res/layout/item_video_list.xml
+@@ -31,7 +31,7 @@
+             android:id="@+id/favoriteIndicator"
+             android:layout_width="22dp"
+             android:layout_height="22dp"
+-            android:background="#990C0F16"
++            android:background="#99131316"
+             android:contentDescription="@string/action_add_to_favorites"
+             android:padding="4dp"
+             android:visibility="gone"
+diff --git a/app/src/main/res/layout/sliding_music_panel_layout.xml b/app/src/main/res/layout/sliding_music_panel_layout.xml
+index 023384475..987cd7c46 100644
+--- a/app/src/main/res/layout/sliding_music_panel_layout.xml
++++ b/app/src/main/res/layout/sliding_music_panel_layout.xml
+@@ -59,7 +59,7 @@
+         android:text="@string/mini_player_restore"
+         android:textColor="#FFFFFF"
+         android:visibility="gone"
+-        app:backgroundTint="#E60C0F16"
++        app:backgroundTint="#E6131316"
+         app:cornerRadius="24dp"
+         app:icon="@drawable/ic_audiotrack"
+         app:iconTint="#FFFFFF"
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index fd911a153..c36249b34 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -694,4 +694,7 @@
+     <string name="download_summary_detailed">Active: %1$d · Paused: %2$d · Done: %3$d · Failed: %4$d</string>
+     <string name="download_remaining">Left %1$s</string>
+     <string name="video_counter">%1$d / %2$d</string>
++    <string name="console_toggle">Console  ▾ / ▴    •    Downloads</string>
++    <string name="console_queued">Added to the download queue</string>
++    <string name="run_card_title">Running</string>
+ </resources>
