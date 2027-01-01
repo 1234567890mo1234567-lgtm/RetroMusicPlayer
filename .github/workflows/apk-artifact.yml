@@ -14,24 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Apply patch files
-        run: |
-          shopt -s nullglob
-          for f in *.patch; do git apply "$f"; done
-      # The TDLib library built once by tdlib.yml (run 53104570681)
-      - uses: actions/download-artifact@v4
-        with:
-          name: tdlib-arm64
-          run-id: 53104570681
-          github-token: ${{ github.token }}
-          path: tdlib-download
-      - name: Add TDLib to the app
-        run: |
-          unzip -q tdlib-download/tdlib.zip -d tdlib-download
-          mkdir -p app/src/main/jniLibs/arm64-v8a
-          cp -r tdlib-download/tdlib/java/org app/src/main/java/
-          cp tdlib-download/tdlib/libs/arm64-v8a/libtdjni.so app/src/main/jniLibs/arm64-v8a/
-          ls -l app/src/main/jniLibs/arm64-v8a app/src/main/java/org/drinkless/tdlib
+      - uses: ./.github/actions/tdlib
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
