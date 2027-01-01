@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.adapter.video
 
+import code.name.monkey.retromusic.extensions.attachLiquidGlassPress
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -120,6 +121,10 @@ class VideoAdapter(
     inner class VideoViewHolder(
         private val binding: ItemVideoBinding,
     ) : RecyclerView.ViewHolder(binding.root) {
+
+        init {
+            binding.root.attachLiquidGlassPress(0.97f)
+        }
 
         fun bind(video: Video) {
             val context = binding.root.context
