@@ -12,7 +12,7 @@ index 5c71732b7..a1a04f218 100644
      }
      val signingProperties = getProperties("retro.properties")
 diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
-index 058388629..ef36dd8bc 100644
+index 058388629..64f7ec5ff 100644
 --- a/app/src/main/AndroidManifest.xml
 +++ b/app/src/main/AndroidManifest.xml
 @@ -29,6 +29,7 @@
@@ -23,7 +23,18 @@ index 058388629..ef36dd8bc 100644
      <uses-permission
          android:name="android.permission.WRITE_SETTINGS"
          tools:ignore="ProtectedPermissions" />
-@@ -258,6 +259,14 @@
+@@ -162,6 +163,10 @@
+             android:name=".activities.YtDlpTerminalActivity"
+             android:exported="false"
+             android:label="@string/ytdlp_terminal" />
++        <service
++            android:name=".downloads.KeepAliveService"
++            android:exported="false"
++            android:foregroundServiceType="dataSync" />
+         <service
+             android:name=".downloads.DownloadQueueService"
+             android:exported="false"
+@@ -258,6 +263,14 @@
              android:name=".activities.JumpRopeActivity"
              android:exported="false"
              android:screenOrientation="portrait" />
@@ -70,10 +81,28 @@ index ae3511ddf..b3b547f50 100644
              startActivity(Intent(this, JumpRopeActivity::class.java))
          } else if (id == R.id.action_downloads && tabIndex(id) < 0) {
 diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/RunActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/RunActivity.kt
-index 6b11f3adf..b2934ce40 100644
+index 6b11f3adf..20a099188 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/activities/RunActivity.kt
 +++ b/app/src/main/java/code/name/monkey/retromusic/activities/RunActivity.kt
-@@ -357,6 +357,32 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
+@@ -144,6 +144,9 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
+             }
+         }
+         binding.musicButton.setOnClickListener { chooseMusic() }
++        if (Build.VERSION.SDK_INT >= 33 && savedInstanceState == null) {
++            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 9)
++        }
+         binding.jumpButton.setOnClickListener {
+             startActivity(android.content.Intent(this, JumpRopeActivity::class.java))
+         }
+@@ -174,6 +177,7 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
+     override fun onResume() {
+         super.onResume()
+         runLog.resume()
++        if (running) showLockCard()
+     }
+ 
+     override fun onPause() {
+@@ -357,6 +361,32 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
          binding.ring.setPulsing(true)
          lastCheer = -1L
          handler.post(tick)
@@ -106,7 +135,7 @@ index 6b11f3adf..b2934ce40 100644
      }
  
      private fun pause() {
-@@ -366,6 +392,7 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
+@@ -366,6 +396,7 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
      }
  
      private fun stopClock() {
@@ -114,7 +143,7 @@ index 6b11f3adf..b2934ce40 100644
          elapsedBefore = elapsed()
          running = false
          stepsBefore = steps
-@@ -565,6 +592,7 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
+@@ -565,6 +596,7 @@ class RunActivity : AbsMusicServiceActivity(), SensorEventListener {
      }
  
      override fun onDestroy() {
@@ -140,10 +169,10 @@ index af0c95c92..5b8a9f4d5 100644
  
 diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/TelegramLoginActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/TelegramLoginActivity.kt
 new file mode 100644
-index 000000000..fcd363f4f
+index 000000000..215d1084a
 --- /dev/null
 +++ b/app/src/main/java/code/name/monkey/retromusic/activities/TelegramLoginActivity.kt
-@@ -0,0 +1,454 @@
+@@ -0,0 +1,458 @@
 +/*
 + * Copyright (c) 2026 Retro Plus contributors.
 + * Based on Retro Music Player (GPL-3.0).
@@ -309,6 +338,7 @@ index 000000000..fcd363f4f
 +
 +    private var itemId: String? = null
 +    private var saving = false
++    private var app: Context? = null
 +
 +    private fun report(text: String) {
 +        message = text
@@ -323,6 +353,7 @@ index 000000000..fcd363f4f
 +        itemId = null
 +        fileId = 0
 +        saving = false
++        app?.let { code.name.monkey.retromusic.downloads.KeepAliveService.set(it, "tg", false) }
 +    }
 +
 +    fun start(context: Context, link: String) {
@@ -340,6 +371,8 @@ index 000000000..fcd363f4f
 +            DownloadItem(id, link, false, 0, status = DownloadStatus.DOWNLOADING)
 +        )
 +        itemId = id
++        app = context.applicationContext
++        code.name.monkey.retromusic.downloads.KeepAliveService.set(context.applicationContext, "tg", true)
 +        name = ""
 +        percent = 0
 +        report("بدوّر على الرسالة…")
@@ -599,7 +632,7 @@ index 000000000..fcd363f4f
 +    }
 +}
 diff --git a/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt b/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt
-index 2e7cf471b..f66c0d1d9 100644
+index 2e7cf471b..24c344727 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt
 +++ b/app/src/main/java/code/name/monkey/retromusic/activities/YtDlpTerminalActivity.kt
 @@ -52,7 +52,7 @@ class YtDlpTerminalActivity : AppCompatActivity() {
@@ -620,15 +653,6 @@ index 2e7cf471b..f66c0d1d9 100644
          }
          binding.queueButton.setOnClickListener {
              TerminalOutput.openInDownloads(this, binding.commandInput.text ?: "")
-@@ -130,7 +130,7 @@ class YtDlpTerminalActivity : AppCompatActivity() {
-                 binding.status.text = result
-                 val ok = result.startsWith("exit 0")
-                 val badge = if (ok) getString(R.string.terminal_status_ok, 0) else result.take(12).uppercase()
--                val hex = if (ok) "#32D787" else "#FF5C6C"
-+                val hex = if (ok) "#BABABD" else "#FF5C6C"
-                 setStatusBadge(badge, hex)
-                 TerminalOutput.addLogCard(binding.logCardsContainer, typed, badge, hex, cardCount++, ::rerun)
-             }
 @@ -161,7 +161,10 @@ class YtDlpTerminalActivity : AppCompatActivity() {
  
                  // yt-dlp cannot read private Telegram channels, which need a signed-in account.
@@ -641,25 +665,12 @@ index 2e7cf471b..f66c0d1d9 100644
              setStatusBadge(getString(R.string.terminal_status_failed), "#FF5C6C")
              return
          }
-@@ -220,7 +223,7 @@ class YtDlpTerminalActivity : AppCompatActivity() {
-                 }
-                 val ok = response.exitCode == 0
-                 val badge = getString(R.string.terminal_status_ok, response.exitCode)
--                val hex = if (ok) "#32D787" else "#FFB340"
-+                val hex = if (ok) "#BABABD" else "#FFB340"
-                 setStatusBadge(badge, hex)
-                 TerminalOutput.addLogCard(binding.logCardsContainer, typed, badge, hex, cardCount++, ::rerun)
-                 binding.status.text = getString(
 diff --git a/app/src/main/java/code/name/monkey/retromusic/adapter/downloads/DownloadQueueAdapter.kt b/app/src/main/java/code/name/monkey/retromusic/adapter/downloads/DownloadQueueAdapter.kt
-index 0f773d96b..a99bd2dac 100644
+index 0f773d96b..8948a06be 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/adapter/downloads/DownloadQueueAdapter.kt
 +++ b/app/src/main/java/code/name/monkey/retromusic/adapter/downloads/DownloadQueueAdapter.kt
-@@ -83,10 +83,10 @@ class DownloadQueueAdapter(
- 
-             val color = Color.parseColor(
-                 when (item.status) {
--                    DownloadStatus.COMPLETED -> "#32D787"
-+                    DownloadStatus.COMPLETED -> "#BABABD"
+@@ -86,7 +86,7 @@ class DownloadQueueAdapter(
+                     DownloadStatus.COMPLETED -> "#32D787"
                      DownloadStatus.PAUSED -> "#FFB340"
                      DownloadStatus.FAILED, DownloadStatus.CANCELLED -> "#FF5C6C"
 -                    else -> "#3DDCFF"
@@ -771,7 +782,7 @@ index 4df956de1..a8717bfc2 100644
              it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.DOWNLOADING
          }
 diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueStore.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueStore.kt
-index ef7d1e9a0..d36f623ac 100644
+index ef7d1e9a0..966429445 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueStore.kt
 +++ b/app/src/main/java/code/name/monkey/retromusic/downloads/DownloadQueueStore.kt
 @@ -73,6 +73,13 @@ object DownloadQueueStore {
@@ -788,7 +799,28 @@ index ef7d1e9a0..d36f623ac 100644
      @Synchronized
      fun get(id: String): DownloadItem? = mutableItems.value.firstOrNull { it.id == id }
  
-@@ -145,7 +152,9 @@ object DownloadQueueStore {
+@@ -109,12 +116,20 @@ object DownloadQueueStore {
+ 
+     private fun replace(items: List<DownloadItem>) {
+         mutableItems.value = items
++        val signature = items.joinToString { it.id + it.status + it.fileUri }
++        val now = android.os.SystemClock.elapsedRealtime()
++        if (signature == savedSignature && now - savedAt < 1000) return
++        savedSignature = signature
++        savedAt = now
+         appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+             .edit()
+             .putString(KEY_ITEMS, encode(items))
+             .apply()
+     }
+ 
++    private var savedSignature = ""
++    private var savedAt = 0L
++
+     private fun ensureInitialized() {
+         check(initialized) { "DownloadQueueStore has not been initialized" }
+     }
+@@ -145,7 +160,9 @@ object DownloadQueueStore {
                      DownloadStatus.valueOf(item.optString("status"))
                  }.getOrDefault(DownloadStatus.QUEUED)
                  val recoveredStatus = if (storedStatus == DownloadStatus.DOWNLOADING) {
@@ -848,6 +880,60 @@ index ce3f1d4b2..4d2e00a7f 100644
          )
          binding.downloadList.layoutManager = LinearLayoutManager(context)
          binding.downloadList.adapter = adapter
+diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/KeepAliveService.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/KeepAliveService.kt
+new file mode 100644
+index 000000000..3a8be8fb3
+--- /dev/null
++++ b/app/src/main/java/code/name/monkey/retromusic/downloads/KeepAliveService.kt
+@@ -0,0 +1,48 @@
++package code.name.monkey.retromusic.downloads
++
++import android.app.Service
++import android.content.Context
++import android.content.Intent
++import android.content.pm.ServiceInfo
++import android.os.Build
++import android.os.IBinder
++import androidx.core.app.NotificationChannelCompat
++import androidx.core.app.NotificationCompat
++import androidx.core.app.NotificationManagerCompat
++import androidx.core.app.ServiceCompat
++import androidx.core.content.ContextCompat
++import code.name.monkey.retromusic.R
++
++/** Stops Android from killing Telegram or terminal downloads when the app is left. */
++class KeepAliveService : Service() {
++
++    override fun onBind(intent: Intent?): IBinder? = null
++
++    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
++        NotificationManagerCompat.from(this).createNotificationChannel(
++            NotificationChannelCompat.Builder("keep_alive", NotificationManagerCompat.IMPORTANCE_LOW)
++                .setName(getString(R.string.download_notification_channel))
++                .build()
++        )
++        val notification = NotificationCompat.Builder(this, "keep_alive")
++            .setSmallIcon(R.drawable.ic_download)
++            .setContentTitle(getString(R.string.download_notification_title))
++            .setOngoing(true)
++            .build()
++        val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
++        runCatching { ServiceCompat.startForeground(this, 7400, notification, type) }
++        if (active.isEmpty()) stopSelf()
++        return START_NOT_STICKY
++    }
++
++    companion object {
++        private val active = mutableSetOf<String>()
++
++        fun set(context: Context, key: String, on: Boolean) {
++            if (on) active.add(key) else if (!active.remove(key)) return
++            runCatching {
++                ContextCompat.startForegroundService(context, Intent(context, KeepAliveService::class.java))
++            }
++        }
++    }
++}
 diff --git a/app/src/main/java/code/name/monkey/retromusic/downloads/TerminalOutput.kt b/app/src/main/java/code/name/monkey/retromusic/downloads/TerminalOutput.kt
 index 8f0ab8e85..dc4b74cbd 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/downloads/TerminalOutput.kt
@@ -961,7 +1047,7 @@ index 000000000..ca351bf87
 +    }
 +}
 diff --git a/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt b/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt
-index e992d4fbe..3454f48fa 100644
+index e992d4fbe..2446f54a2 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt
 +++ b/app/src/main/java/code/name/monkey/retromusic/fragments/terminal/TerminalFragment.kt
 @@ -6,6 +6,7 @@
@@ -972,8 +1058,33 @@ index e992d4fbe..3454f48fa 100644
  import android.content.res.ColorStateList
  import android.graphics.Color
  import android.os.Bundle
-@@ -61,7 +62,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+@@ -43,11 +44,12 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+     private var _binding: ActivityYtdlpTerminalBinding? = null
+     private val binding get() = _binding!!
+     private val libraryViewModel: LibraryViewModel by activityViewModel()
+-    private var commandJob: Job? = null
+-    private var processId: String? = null
+-    private val output = StringBuilder()
+     private var cardCount = 0
+ 
++    private val storagePermission = registerForActivityResult(
++        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
++    ) {}
++
+     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+         super.onViewCreated(view, savedInstanceState)
+         _binding = ActivityYtdlpTerminalBinding.bind(view)
+@@ -58,10 +60,16 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+             }
+         }
+ 
++        screen = this
          binding.toolbar.isVisible = false
++        if (commandJob?.isActive == true) {
++            binding.progress.isVisible = true
++            binding.runButton.isEnabled = false
++            binding.stopButton.isVisible = true
++        }
          binding.output.text = TerminalOutput.colorize(output)
          binding.status.setText(R.string.ytdlp_terminal_ready)
 -        setStatusBadge(getString(R.string.terminal_status_ready), "#3DDCFF")
@@ -981,7 +1092,7 @@ index e992d4fbe..3454f48fa 100644
  
          listOf(
              binding.quickButton,
-@@ -74,6 +75,11 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+@@ -74,6 +82,11 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
          ).forEach { it.attachLiquidGlassPress(0.94f) }
  
          binding.runButton.setOnClickListener { runCommand() }
@@ -993,7 +1104,7 @@ index e992d4fbe..3454f48fa 100644
          binding.stopButton.setOnClickListener { stopCommand() }
          binding.quickButton.setOnClickListener {
              TerminalOutput.showQuick(requireContext()) { binding.commandInput.setText(it) }
-@@ -89,7 +95,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+@@ -89,7 +102,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
              binding.logCardsContainer.removeAllViews()
              cardCount = 0
              binding.status.setText(R.string.terminal_output_cleared)
@@ -1002,7 +1113,7 @@ index e992d4fbe..3454f48fa 100644
          }
          binding.queueButton.setOnClickListener {
              TerminalOutput.openInDownloads(requireContext(), binding.commandInput.text ?: "")
-@@ -129,10 +135,51 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+@@ -129,10 +142,62 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
          runCommand()
      }
  
@@ -1028,7 +1139,10 @@ index e992d4fbe..3454f48fa 100644
 +        (binding.liveDownloads.itemAnimator as? androidx.recyclerview.widget.DefaultItemAnimator)
 +            ?.supportsChangeAnimations = false
 +        viewLifecycleOwner.lifecycleScope.launch {
-+            store.items.collect { adapter.submitList(it.asReversed().toList()) }
++            store.items.collect {
++                _binding?.liveDownloads?.isVisible = it.isNotEmpty()
++                adapter.submitList(it.asReversed().toList())
++            }
 +        }
 +    }
 +
@@ -1044,6 +1158,14 @@ index e992d4fbe..3454f48fa 100644
          val typed = binding.commandInput.text?.toString().orEmpty().trim()
 +        // A plain link goes to the download queue, so its card shows up below
 +        if (typed.startsWith("http") && !typed.any { it.isWhitespace() } && TelegramLink.parse(typed) == null) {
++            val permission = android.Manifest.permission.WRITE_EXTERNAL_STORAGE
++            if (android.os.Build.VERSION.SDK_INT < 29 &&
++                androidx.core.content.ContextCompat.checkSelfPermission(requireContext(), permission) !=
++                android.content.pm.PackageManager.PERMISSION_GRANTED
++            ) {
++                storagePermission.launch(permission)
++                return
++            }
 +            TerminalOutput.remember(requireContext(), typed)
 +            appendOutput("$ $typed")
 +            appendOutput(getString(R.string.console_queued))
@@ -1054,16 +1176,7 @@ index e992d4fbe..3454f48fa 100644
          if (Shell.handles(typed)) {
              TerminalOutput.remember(requireContext(), typed)
              appendOutput("$ $typed")
-@@ -145,7 +192,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
-                 views.status.text = result
-                 val ok = result.startsWith("exit 0")
-                 val badge = if (ok) getString(R.string.terminal_status_ok, 0) else result.take(12).uppercase()
--                val hex = if (ok) "#32D787" else "#FF5C6C"
-+                val hex = if (ok) "#BABABD" else "#FF5C6C"
-                 setStatusBadge(badge, hex)
-                 TerminalOutput.addLogCard(views.logCardsContainer, typed, badge, hex, cardCount++, ::rerun)
-             }
-@@ -176,7 +223,10 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+@@ -176,7 +241,10 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
  
                 // yt-dlp cannot read private Telegram channels, which need a signed-in account.
          if (commandArgs.any { TelegramLink.parse(it)?.isPrivate == true }) {
@@ -1075,15 +1188,125 @@ index e992d4fbe..3454f48fa 100644
              setStatusBadge(getString(R.string.terminal_status_failed), "#FF5C6C")
              return
          }
-@@ -237,7 +287,7 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+@@ -193,7 +261,8 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+         val commandProcessId = "retro-plus-terminal-${UUID.randomUUID()}"
+         processId = commandProcessId
+ 
+-        commandJob = viewLifecycleOwner.lifecycleScope.launch {
++        code.name.monkey.retromusic.downloads.KeepAliveService.set(appContext, "cmd", true)
++        commandJob = background.launch {
+             try {
+                 val response = withContext(Dispatchers.IO) {
+                     val outputDirectory =
+@@ -207,11 +276,11 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+                         )
+                         .addCommands(commandArgs)
+                     YoutubeDL.getInstance().execute(request, commandProcessId) { progress, eta, line ->
+-                        _binding?.root?.post {
+-                            if (_binding == null) return@post
++                        screen?._binding?.root?.post {
++                            val ui = screen?._binding ?: return@post
+                             val percent = progress.toInt().coerceIn(0, 100)
+-                            binding.progress.progress = percent
+-                            appendOutput(
++                            ui.progress.progress = percent
++                            (screen ?: this@TerminalFragment).appendOutput(
+                                 line.ifBlank {
+                                     appContext.getString(
+                                         R.string.download_status_progress,
+@@ -230,42 +299,43 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+                 val publishedCount = withContext(Dispatchers.IO) {
+                     DownloadOutputPublisher.publish(appContext, workingDirectory)
+                 }
+-                if (response.out.isNotBlank()) appendOutput(response.out)
+-                if (response.err.isNotBlank()) appendOutput(response.err)
++                if (response.out.isNotBlank()) (screen ?: this@TerminalFragment).appendOutput(response.out)
++                if (response.err.isNotBlank()) (screen ?: this@TerminalFragment).appendOutput(response.err)
+                 if (publishedCount > 0) {
+-                    appendOutput(appContext.getString(R.string.download_files_published, publishedCount))
++                    (screen ?: this@TerminalFragment).appendOutput(appContext.getString(R.string.download_files_published, publishedCount))
                  }
                  val ok = response.exitCode == 0
                  val badge = appContext.getString(R.string.terminal_status_ok, response.exitCode)
--                val hex = if (ok) "#32D787" else "#FFB340"
-+                val hex = if (ok) "#BABABD" else "#FFB340"
-                 setStatusBadge(badge, hex)
-                 _binding?.let { views ->
-                     TerminalOutput.addLogCard(views.logCardsContainer, typed, badge, hex, cardCount++, ::rerun)
+                 val hex = if (ok) "#32D787" else "#FFB340"
+-                setStatusBadge(badge, hex)
+-                _binding?.let { views ->
+-                    TerminalOutput.addLogCard(views.logCardsContainer, typed, badge, hex, cardCount++, ::rerun)
++                screen?.setStatusBadge(badge, hex)
++                screen?._binding?.let { views ->
++                    TerminalOutput.addLogCard(views.logCardsContainer, typed, badge, hex, cardCount++, (screen ?: this@TerminalFragment)::rerun)
+                     views.status.text = appContext.getString(
+                         R.string.ytdlp_terminal_completed,
+                         response.exitCode
+                     )
+                 }
+             } catch (error: CancellationException) {
+-                _binding?.let { views ->
++                screen?._binding?.let { views ->
+                     views.status.setText(R.string.ytdlp_terminal_stopped)
+                     val badge = appContext.getString(R.string.terminal_status_stopped)
+-                    setStatusBadge(badge, "#FFB340")
+-                    TerminalOutput.addLogCard(views.logCardsContainer, typed, badge, "#FFB340", cardCount++, ::rerun)
++                    screen?.setStatusBadge(badge, "#FFB340")
++                    TerminalOutput.addLogCard(views.logCardsContainer, typed, badge, "#FFB340", cardCount++, (screen ?: this@TerminalFragment)::rerun)
+                 }
+                 throw error
+             } catch (error: Exception) {
+                 val message = error.message ?: error.javaClass.simpleName
+-                appendOutput(message)
+-                _binding?.let { views ->
++                (screen ?: this@TerminalFragment).appendOutput(message)
++                screen?._binding?.let { views ->
+                     val badge = appContext.getString(R.string.terminal_status_failed)
+-                    setStatusBadge(badge, "#FF5C6C")
+-                    TerminalOutput.addLogCard(views.logCardsContainer, typed, badge, "#FF5C6C", cardCount++, ::rerun)
++                    screen?.setStatusBadge(badge, "#FF5C6C")
++                    TerminalOutput.addLogCard(views.logCardsContainer, typed, badge, "#FF5C6C", cardCount++, (screen ?: this@TerminalFragment)::rerun)
+                     views.status.text = appContext.getString(R.string.ytdlp_terminal_failed, message)
+                 }
+             } finally {
+                 processId = null
+-                _binding?.let {
++                code.name.monkey.retromusic.downloads.KeepAliveService.set(appContext, "cmd", false)
++                screen?._binding?.let {
+                     it.progress.isVisible = false
+                     it.runButton.isEnabled = true
+                     it.stopButton.isVisible = false
+@@ -281,9 +351,11 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+     }
+ 
+     private fun appendOutput(text: String) {
+-        val views = _binding ?: return
+         if (text.isBlank()) return
+         output.append(text.trimEnd()).append('\n')
++        val limit = output.length - MAX_OUTPUT_LENGTH
++        if (limit > 0) output.delete(0, limit)
++        val views = _binding ?: return
+         if (output.length > MAX_OUTPUT_LENGTH) {
+             output.delete(0, output.length - MAX_OUTPUT_LENGTH)
+         }
+@@ -342,13 +414,19 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
+ 
+     override fun onDestroyView() {
+         Shell.stop()
+-        processId?.let(YoutubeDL.getInstance()::destroyProcessById)
+-        commandJob?.cancel()
++        if (screen === this) screen = null
+         _binding = null
+         super.onDestroyView()
+     }
+ 
+     companion object {
++        private var commandJob: Job? = null
++        private var processId: String? = null
++        private val output = StringBuilder()
++        private var screen: TerminalFragment? = null
++        private val background = kotlinx.coroutines.CoroutineScope(
++            kotlinx.coroutines.SupervisorJob() + Dispatchers.Main
++        )
+         private const val MAX_OUTPUT_LENGTH = 100_000
+     }
+ }
 diff --git a/app/src/main/java/code/name/monkey/retromusic/views/CollapsibleEdgeNav.kt b/app/src/main/java/code/name/monkey/retromusic/views/CollapsibleEdgeNav.kt
 index f84fbff0d..b34a9f50b 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/views/CollapsibleEdgeNav.kt
@@ -1130,7 +1353,7 @@ index 63b817a07..658653cc4 100644
      }
  }
 diff --git a/app/src/main/java/code/name/monkey/retromusic/views/StepsChartView.kt b/app/src/main/java/code/name/monkey/retromusic/views/StepsChartView.kt
-index d2714935a..8279308c8 100644
+index d2714935a..e9a8b4939 100644
 --- a/app/src/main/java/code/name/monkey/retromusic/views/StepsChartView.kt
 +++ b/app/src/main/java/code/name/monkey/retromusic/views/StepsChartView.kt
 @@ -45,7 +45,7 @@ class StepsChartView @JvmOverloads constructor(
@@ -1138,7 +1361,7 @@ index d2714935a..8279308c8 100644
              val half = slot * 0.3f
              val barTop = bottom - (bottom - top) * day.steps / max
 -            bar.color = Color.parseColor(if (day.steps >= goal) "#32D787" else "#3DDCFF")
-+            bar.color = Color.parseColor(if (day.steps >= goal) "#BABABD" else "#C9C9CC")
++            bar.color = Color.parseColor(if (day.steps >= goal) "#32D787" else "#C9C9CC")
              canvas.drawRoundRect(
                  center - half, minOf(barTop, bottom - 2 * density), center + half, bottom,
                  4 * density, 4 * density, bar
@@ -1524,14 +1747,14 @@ index 023384475..987cd7c46 100644
          app:icon="@drawable/ic_audiotrack"
          app:iconTint="#FFFFFF"
 diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
-index fd911a153..c36249b34 100644
+index fd911a153..fa0ec116a 100644
 --- a/app/src/main/res/values/strings.xml
 +++ b/app/src/main/res/values/strings.xml
 @@ -694,4 +694,7 @@
      <string name="download_summary_detailed">Active: %1$d · Paused: %2$d · Done: %3$d · Failed: %4$d</string>
      <string name="download_remaining">Left %1$s</string>
      <string name="video_counter">%1$d / %2$d</string>
-+    <string name="console_toggle">Console  ▾ / ▴    •    Downloads</string>
++    <string name="console_toggle">Show / hide console</string>
 +    <string name="console_queued">Added to the download queue</string>
 +    <string name="run_card_title">Running</string>
  </resources>
