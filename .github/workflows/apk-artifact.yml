@@ -2,6 +2,8 @@ name: Debug APK Artifacts
 
 on:
   workflow_dispatch:
+  push:
+    branches: [claude/telegram-downloader]
   pull_request:
     branches:
       - dev
@@ -15,6 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Apply patch files
+        run: |
+          shopt -s nullglob
+          for f in *.patch; do git apply "$f"; done
       # The TDLib library built once by tdlib.yml (run 53104570681)
       - uses: actions/download-artifact@v4
         with:
@@ -34,7 +40,15 @@ jobs:
           distribution: temurin
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Signing
+        env:
+          SIGNING_KEYSTORE_GITHUB: ${{ secrets.SIGNING_KEYSTORE_GITHUB }}
+          SIGNING_PROPERTIES_GITHUB: ${{ secrets.SIGNING_PROPERTIES_GITHUB }}
+        run: ./ci_signing_setup.sh
       - name: Assemble debug APKs
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: ./gradlew :app:assembleNormalDebug :app:assembleFdroidDebug --no-daemon --stacktrace
       - uses: actions/upload-artifact@v4
         if: success()
