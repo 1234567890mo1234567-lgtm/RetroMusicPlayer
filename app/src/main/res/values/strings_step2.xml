@@ -30,4 +30,5 @@
     <string name="run_log_no_photo">Save without a photo</string>
     <string name="run_log_camera_denied">Camera is not available</string>
     <string name="run_log_save_reset">Save and reset</string>
+    <string name="telegram_private_unsupported">Private Telegram links need Telegram sign-in, which is not available yet.</string>
 </resources>
