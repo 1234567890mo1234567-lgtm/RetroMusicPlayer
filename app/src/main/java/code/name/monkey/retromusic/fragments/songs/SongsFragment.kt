@@ -99,9 +99,11 @@ class SongsFragment : AbsRecyclerViewCustomGridSizeFragment<SongAdapter, GridLay
         val labels = arrayOf(
             getString(R.string.layout_compact_list),
             getString(R.string.layout_cozy_cards),
-            getString(R.string.layout_two_grid)
+            getString(R.string.layout_two_grid),
+            getString(R.string.grid_size_3)
         )
         val current = when {
+            getGridSize() > 2 -> 3
             getGridSize() > 1 -> 2
             cozy -> 1
             else -> 0
@@ -110,8 +112,8 @@ class SongsFragment : AbsRecyclerViewCustomGridSizeFragment<SongAdapter, GridLay
             .setTitle(R.string.layout_choose)
             .setSingleChoiceItems(labels, current) { dialog, which ->
                 cozy = which == 1
-                if (which == 2) saveLayoutRes(R.layout.item_grid)
-                setAndSaveGridSize(if (which == 2) 2 else 1)
+                if (which >= 2) saveLayoutRes(R.layout.item_grid)
+                setAndSaveGridSize(if (which >= 2) which else 1)
                 // List and cards share a column count, so the rows must be rebuilt
                 invalidateAdapter()
                 dialog.dismiss()
@@ -173,7 +175,10 @@ class SongsFragment : AbsRecyclerViewCustomGridSizeFragment<SongAdapter, GridLay
 
     override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
         super.onCreateMenu(menu, inflater)
+        // Shown as its own button, so it does not depend on the overflow menu
         menu.add(0, VIEW_MODE_ITEM, 0, R.string.layout_choose)
+            .setIcon(R.drawable.ic_dashboard)
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         val gridSizeItem: MenuItem = menu.findItem(R.id.action_grid_size)
         if (RetroUtil.isLandscape) {
             gridSizeItem.setTitle(R.string.action_grid_size_land)
