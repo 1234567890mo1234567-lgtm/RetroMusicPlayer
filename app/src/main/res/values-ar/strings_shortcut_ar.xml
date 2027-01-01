@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_from_photo">اختصار بصورة من عندك</string>
+    <string name="shortcut_name">اسم الاختصار</string>
+    <string name="shortcut_failed">الشاشة الرئيسية لا تسمح بإضافة الاختصارات</string>
+</resources>
