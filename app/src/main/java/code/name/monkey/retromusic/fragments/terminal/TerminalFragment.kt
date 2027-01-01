@@ -21,6 +21,7 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityYtdlpTerminalBinding
 import code.name.monkey.retromusic.downloads.DownloadOutputPublisher
 import code.name.monkey.retromusic.downloads.Shell
+import code.name.monkey.retromusic.downloads.TelegramLink
 import code.name.monkey.retromusic.downloads.TerminalOutput
 import code.name.monkey.retromusic.extensions.attachLiquidGlassPress
 import code.name.monkey.retromusic.fragments.LibraryViewModel
@@ -173,6 +174,12 @@ class TerminalFragment : Fragment(R.layout.activity_ytdlp_terminal) {
             return
         }
 
+               // yt-dlp cannot read private Telegram channels, which need a signed-in account.
+        if (commandArgs.any { TelegramLink.parse(it)?.isPrivate == true }) {
+            binding.status.setText(R.string.telegram_private_unsupported)
+            setStatusBadge(getString(R.string.terminal_status_failed), "#FF5C6C")
+            return
+        }
         TerminalOutput.remember(requireContext(), typed)
         output.clear()
         binding.output.text = ""
