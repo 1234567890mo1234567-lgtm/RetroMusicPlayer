@@ -1,0 +1,53 @@
+name: Debug APK Artifacts
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches:
+      - dev
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The TDLib library built once by tdlib.yml (run 53104570681)
+      - uses: actions/download-artifact@v4
+        with:
+          name: tdlib-arm64
+          run-id: 53104570681
+          github-token: ${{ github.token }}
+          path: tdlib-download
+      - name: Add TDLib to the app
+        run: |
+          unzip -q tdlib-download/tdlib.zip -d tdlib-download
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp -r tdlib-download/tdlib/java/org app/src/main/java/
+          cp tdlib-download/tdlib/libs/arm64-v8a/libtdjni.so app/src/main/jniLibs/arm64-v8a/
+          ls -l app/src/main/jniLibs/arm64-v8a app/src/main/java/org/drinkless/tdlib
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Signing
+        env:
+          SIGNING_KEYSTORE_GITHUB: ${{ secrets.SIGNING_KEYSTORE_GITHUB }}
+          SIGNING_PROPERTIES_GITHUB: ${{ secrets.SIGNING_PROPERTIES_GITHUB }}
+        run: ./ci_signing_setup.sh
+      - name: Assemble debug APKs
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: ./gradlew :app:assembleNormalDebug :app:assembleFdroidDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: debug-apks
+          path: app/build/outputs/apk/**/*.apk
+          retention-days: 14
+          if-no-files-found: error
