@@ -132,6 +132,7 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
         }
         binding.searchButton.setOnClickListener { askSearch() }
         binding.btnRefresh.setOnClickListener { binding.webView.reload() }
+        binding.btnReader.setOnClickListener { ReaderMode.open(binding.webView) }
         setupRail()
         binding.btnDownload.setOnClickListener { binding.webView.url?.let(::downloadVideo) }
     }

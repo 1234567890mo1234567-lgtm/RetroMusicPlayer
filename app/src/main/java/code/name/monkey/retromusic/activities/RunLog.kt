@@ -198,6 +198,7 @@ class RunLog(private val activity: AppCompatActivity) : SensorEventListener {
         view.streak.text = activity.getString(R.string.run_log_streak, store.streak(goal()))
         view.chartRange.text = activity.getString(R.string.run_log_range, chartDays)
         val records = store.records()
+        view.weekly.text = weekly(records)
         view.chart.show(
             (chartDays - 1 downTo 0).map { back ->
                 val day = store.day(back)
@@ -211,6 +212,30 @@ class RunLog(private val activity: AppCompatActivity) : SensorEventListener {
                 StepsChartView.Day(label, store.stepsOn(day), records.count { store.dayOf(it.id) == day })
             },
             goal()
+        )
+    }
+
+    /** The last seven days against the seven before them. */
+    private fun weekly(records: List<RunRecord>): String {
+        fun steps(days: IntRange) = days.sumOf { store.stepsOn(store.day(it)) }
+        fun runs(days: IntRange): List<RunRecord> {
+            val wanted = days.map { store.day(it) }.toSet()
+            return records.filter { store.dayOf(it.id) in wanted }
+        }
+        val thisWeek = steps(0..6)
+        val lastWeek = steps(7..13)
+        val change = if (lastWeek > 0) {
+            String.format(Locale.getDefault(), "%+d%%", (thisWeek - lastWeek) * 100L / lastWeek)
+        } else {
+            "—"
+        }
+        val current = runs(0..6)
+        val previous = runs(7..13)
+        return activity.getString(
+            R.string.run_log_weekly,
+            thisWeek, lastWeek, change,
+            current.size, previous.size,
+            current.sumOf { it.distanceKm }, previous.sumOf { it.distanceKm }
         )
     }
 

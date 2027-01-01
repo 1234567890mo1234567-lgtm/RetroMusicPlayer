@@ -47,4 +47,16 @@
     <string name="video_audio_only">تشغيل صوتي فقط</string>
     <string name="video_delete_confirmation">هل تريد حذف «%1$s» من هذا الجهاز؟</string>
     <string name="video_delete_failed">تعذر حذف هذا الفيديو.</string>
+    <string name="video_bookmarks">علامات وملاحظات</string>
+    <string name="video_bookmark_add">علامة عند %1$s</string>
+    <string name="video_bookmarks_empty">مفيش علامات لسه</string>
+    <string name="video_bookmark_note">ملاحظة (اختياري)</string>
+    <string name="video_bookmark_go">روح للوقت ده</string>
+    <string name="video_swipe_direction">السحب لتغيير الفيديو</string>
+    <string name="video_swipe_vertical">لفوق ولتحت (بالطول)</string>
+    <string name="video_swipe_horizontal">يمين وشمال</string>
+    <string name="video_swipe_off">مقفول</string>
+    <string name="reader_mode">وضع القراءة</string>
+    <string name="reader_mode_empty">مفيش نص للقراءة في الصفحة دي</string>
+    <string name="run_log_weekly">الأسبوع ده: %1$d خطوة (اللي فات: %2$d، %3$s)\nالجري: %4$d (اللي فات: %5$d)  •  %6$.1f كم (اللي فات: %7$.1f)</string>
 </resources>

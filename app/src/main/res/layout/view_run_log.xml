@@ -66,6 +66,14 @@
             android:id="@+id/chart"
             android:layout_width="match_parent"
             android:layout_height="140dp" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/weekly"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:textColor="#B3FFFFFF"
+            android:textSize="13sp" />
     </LinearLayout>
 
     <LinearLayout

@@ -192,6 +192,14 @@
                     android:src="@drawable/ic_refresh"
                     app:tint="@color/ios_text_primary" />
                 <ImageButton
+                    android:id="@+id/btnReader"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/reader_mode"
+                    android:src="@drawable/ic_lyrics_outline"
+                    app:tint="@color/ios_text_primary" />
+                <ImageButton
                     android:id="@+id/btnDownload"
                     android:layout_width="48dp"
                     android:layout_height="48dp"

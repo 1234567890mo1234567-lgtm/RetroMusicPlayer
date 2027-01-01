@@ -694,4 +694,16 @@
     <string name="download_summary_detailed">Active: %1$d · Paused: %2$d · Done: %3$d · Failed: %4$d</string>
     <string name="download_remaining">Left %1$s</string>
     <string name="video_counter">%1$d / %2$d</string>
+    <string name="video_bookmarks">Bookmarks and notes</string>
+    <string name="video_bookmark_add">Add at %1$s</string>
+    <string name="video_bookmarks_empty">No bookmarks yet</string>
+    <string name="video_bookmark_note">Note (optional)</string>
+    <string name="video_bookmark_go">Go to</string>
+    <string name="video_swipe_direction">Swipe to change video</string>
+    <string name="video_swipe_vertical">Up and down (portrait)</string>
+    <string name="video_swipe_horizontal">Left and right</string>
+    <string name="video_swipe_off">Off</string>
+    <string name="reader_mode">Reader mode</string>
+    <string name="reader_mode_empty">No readable text on this page</string>
+    <string name="run_log_weekly">This week: %1$d steps (last: %2$d, %3$s)\nRuns: %4$d (last: %5$d)  •  %6$.1f km (last: %7$.1f)</string>
 </resources>

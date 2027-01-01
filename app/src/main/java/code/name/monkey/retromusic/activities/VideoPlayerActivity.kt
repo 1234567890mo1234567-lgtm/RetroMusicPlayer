@@ -43,6 +43,7 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ActivityVideoPlayerBinding
 import code.name.monkey.retromusic.fragments.videos.VideosViewModel
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
+import code.name.monkey.retromusic.helper.VideoBookmarks
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -312,13 +313,25 @@ class VideoPlayerActivity : AppCompatActivity() {
                     val start = e1 ?: return false
                     val dx = e2.x - start.x
                     val dy = e2.y - start.y
-                    if (isLocked ||
-                        kotlin.math.abs(dy) < kotlin.math.abs(dx) ||
-                        kotlin.math.abs(dy) < binding.playerView.height / 8
-                    ) {
-                        return false
+                    if (isLocked) return false
+                    val horizontal = kotlin.math.abs(dx) > kotlin.math.abs(dy)
+                    val step = when (swipeMode()) {
+                        // In landscape a vertical swipe sets volume and brightness instead
+                        SWIPE_VERTICAL -> if (
+                            isPortrait() && !horizontal &&
+                            kotlin.math.abs(dy) >= binding.playerView.height / 8
+                        ) {
+                            if (dy < 0) 1 else -1
+                        } else 0
+                        SWIPE_HORIZONTAL -> if (
+                            horizontal && kotlin.math.abs(dx) >= binding.playerView.width / 4
+                        ) {
+                            if (dx < 0) 1 else -1
+                        } else 0
+                        else -> 0
                     }
-                    playAdjacent(if (dy < 0) 1 else -1)
+                    if (step == 0) return false
+                    playAdjacent(step)
                     return true
                 }
 
@@ -418,7 +431,8 @@ class VideoPlayerActivity : AppCompatActivity() {
     }
 
     private fun updateSwipeCue() {
-        binding.swipeCue.isVisible = isPortrait() && controlsVisible && !isLocked
+        binding.swipeCue.isVisible = isPortrait() && controlsVisible && !isLocked &&
+            swipeMode() == SWIPE_VERTICAL
     }
 
     private fun togglePlayback() {
@@ -622,7 +636,10 @@ class VideoPlayerActivity : AppCompatActivity() {
     }
 
     private fun showOptionsMenu() {
-        val items = arrayOf("السرعة", "حجم الفيديو", "تدوير الشاشة", "مؤقت النوم", "قفل اللمس")
+        val items = arrayOf(
+            "السرعة", "حجم الفيديو", "تدوير الشاشة", "مؤقت النوم", "قفل اللمس",
+            getString(R.string.video_bookmarks), getString(R.string.video_swipe_direction)
+        )
         MaterialAlertDialogBuilder(this)
             .setItems(items) { _, which ->
                 when (which) {
@@ -630,8 +647,36 @@ class VideoPlayerActivity : AppCompatActivity() {
                     1 -> showResizeDialog()
                     2 -> rotateScreen()
                     3 -> showSleepDialog()
-                    else -> setLocked(true)
+                    4 -> setLocked(true)
+                    5 -> showBookmarks()
+                    else -> showSwipeDialog()
                 }
+            }
+            .show()
+    }
+
+    private fun showBookmarks() {
+        val uri = player?.currentMediaItem?.localConfiguration?.uri ?: videoUri ?: return
+        val position = player?.currentPosition?.coerceAtLeast(0L) ?: 0L
+        VideoBookmarks.show(this, uri, position) { player?.seekTo(it) }
+    }
+
+    private fun swipeMode() = getSharedPreferences(PLAYER_PREFS, Context.MODE_PRIVATE)
+        .getInt(KEY_SWIPE_MODE, SWIPE_VERTICAL)
+
+    private fun showSwipeDialog() {
+        val labels = arrayOf(
+            getString(R.string.video_swipe_vertical),
+            getString(R.string.video_swipe_horizontal),
+            getString(R.string.video_swipe_off)
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.video_swipe_direction)
+            .setSingleChoiceItems(labels, swipeMode()) { dialog, which ->
+                getSharedPreferences(PLAYER_PREFS, Context.MODE_PRIVATE)
+                    .edit().putInt(KEY_SWIPE_MODE, which).apply()
+                updateSwipeCue()
+                dialog.dismiss()
             }
             .show()
     }
@@ -898,6 +943,10 @@ class VideoPlayerActivity : AppCompatActivity() {
     }
 
     companion object {
+        private const val PLAYER_PREFS = "video_player"
+        private const val KEY_SWIPE_MODE = "swipe_mode"
+        private const val SWIPE_VERTICAL = 0
+        private const val SWIPE_HORIZONTAL = 1
         const val EXTRA_VIDEO_URI = "extra_video_uri"
         const val EXTRA_VIDEO_TITLE = "extra_video_title"
         const val EXTRA_VIDEO_WIDTH = "extra_video_width"
