@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_from_photo">Home screen shortcut from a photo</string>
+    <string name="shortcut_name">Shortcut name</string>
+    <string name="shortcut_failed">This launcher does not allow adding shortcuts</string>
+</resources>
