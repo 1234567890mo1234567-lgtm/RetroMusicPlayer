@@ -1,0 +1,38 @@
+name: Build TDLib
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/telegram-downloader]
+    paths: [.github/workflows/tdlib.yml]
+
+jobs:
+  tdlib:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350
+    env:
+      TD_COMMIT: 9a39f2e94e80979bd874e115c1052b59135afceb
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y gperf php-cli
+      - name: Fetch TDLib
+        run: |
+          git init td && cd td
+          git fetch --depth 1 https://github.com/tdlib/td.git "$TD_COMMIT"
+          git checkout FETCH_HEAD
+      - name: Build (arm64-v8a only, like the app)
+        working-directory: td/example/android
+        run: |
+          ./fetch-sdk.sh
+          ./build-openssl.sh
+          ./build-tdlib.sh SDK '' '' c++_static Java 24 arm64-v8a
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tdlib-arm64
+          path: td/example/android/tdlib/tdlib.zip
+          retention-days: 90
+          if-no-files-found: error
