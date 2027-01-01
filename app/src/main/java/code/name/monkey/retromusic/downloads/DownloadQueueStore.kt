@@ -73,6 +73,13 @@ object DownloadQueueStore {
         return item
     }
 
+    /** A row run by another downloader, such as Telegram. */
+    @Synchronized
+    fun add(item: DownloadItem) {
+        ensureInitialized()
+        replace(mutableItems.value + item)
+    }
+
     @Synchronized
     fun get(id: String): DownloadItem? = mutableItems.value.firstOrNull { it.id == id }
 
@@ -145,7 +152,9 @@ object DownloadQueueStore {
                     DownloadStatus.valueOf(item.optString("status"))
                 }.getOrDefault(DownloadStatus.QUEUED)
                 val recoveredStatus = if (storedStatus == DownloadStatus.DOWNLOADING) {
-                    DownloadStatus.QUEUED
+                    // yt-dlp must not pick up an interrupted Telegram row
+                    if (item.getString("id").startsWith("tg-")) DownloadStatus.FAILED
+                    else DownloadStatus.QUEUED
                 } else {
                     storedStatus
                 }

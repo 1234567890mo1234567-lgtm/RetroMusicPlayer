@@ -161,7 +161,10 @@ class YtDlpTerminalActivity : AppCompatActivity() {
 
                 // yt-dlp cannot read private Telegram channels, which need a signed-in account.
         if (commandArgs.any { TelegramLink.parse(it)?.isPrivate == true }) {
-            binding.status.setText(R.string.telegram_private_unsupported)
+            startActivity(
+                android.content.Intent(this, code.name.monkey.retromusic.activities.TelegramLoginActivity::class.java)
+                    .putExtra("link", commandArgs.first { TelegramLink.parse(it) != null })
+            )
             setStatusBadge(getString(R.string.terminal_status_failed), "#FF5C6C")
             return
         }

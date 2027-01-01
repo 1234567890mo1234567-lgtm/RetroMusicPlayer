@@ -72,6 +72,13 @@ class DownloadForm(
             return
         }
         val url = binding.urlInput.text?.toString()?.trim().orEmpty()
+        if (TelegramLink.parse(url) != null) {
+            context.startActivity(
+                Intent(context, code.name.monkey.retromusic.activities.TelegramLoginActivity::class.java)
+                    .putExtra("link", url)
+            )
+            return
+        }
         val uri = Uri.parse(url)
         if (uri.scheme !in setOf("http", "https") || uri.host.isNullOrBlank()) {
             binding.urlLayout.error = context.getString(R.string.download_url_invalid)

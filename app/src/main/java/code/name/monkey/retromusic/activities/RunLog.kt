@@ -163,6 +163,11 @@ class RunLog(private val activity: AppCompatActivity) : SensorEventListener {
         sensors.unregisterListener(this)
         if (!allowed()) return
         val sensor = counter ?: detector ?: return
+        if (counter != null) {
+            ContextCompat.startForegroundService(
+                activity, Intent(activity, code.name.monkey.retromusic.fitness.StepService::class.java)
+            )
+        }
         sensors.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)
     }
 

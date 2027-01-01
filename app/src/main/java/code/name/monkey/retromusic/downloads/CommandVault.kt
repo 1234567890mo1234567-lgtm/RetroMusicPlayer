@@ -1,0 +1,110 @@
+package code.name.monkey.retromusic.downloads
+
+import android.content.Context
+import android.widget.EditText
+import android.widget.LinearLayout
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Terminal commands the user chose to keep, with a category and an optional pin. */
+object CommandVault {
+    private data class Saved(
+        val name: String,
+        val category: String,
+        val command: String,
+        val pinned: Boolean = false
+    )
+
+    private fun prefs(context: Context) =
+        context.getSharedPreferences("command_vault", Context.MODE_PRIVATE)
+
+    private fun load(context: Context): List<Saved> = runCatching {
+        val array = JSONArray(prefs(context).getString("items", "[]"))
+        (0 until array.length()).map {
+            val o = array.getJSONObject(it)
+            Saved(o.getString("n"), o.getString("c"), o.getString("v"), o.getBoolean("p"))
+        }
+    }.getOrDefault(emptyList())
+
+    private fun store(context: Context, items: List<Saved>) {
+        val array = JSONArray()
+        items.forEach {
+            array.put(
+                JSONObject().put("n", it.name).put("c", it.category)
+                    .put("v", it.command).put("p", it.pinned)
+            )
+        }
+        prefs(context).edit().putString("items", array.toString()).apply()
+    }
+
+    fun show(context: Context, current: String, onPick: (String) -> Unit) {
+        val items = load(context)
+            .sortedWith(compareByDescending<Saved> { it.pinned }.thenBy { it.category })
+        val labels = items.map {
+            val pin = if (it.pinned) "📌 " else ""
+            val group = if (it.category.isEmpty()) "" else "[${it.category}] "
+            "$pin$group${it.name}\n${it.command}"
+        }
+        val dialog = MaterialAlertDialogBuilder(context)
+            .setTitle("الأوامر المحفوظة")
+            .setPositiveButton("إضافة") { _, _ -> add(context, current, onPick) }
+        if (items.isEmpty()) {
+            dialog.setMessage("مفيش أوامر محفوظة لسه")
+        } else {
+            dialog.setItems(labels.toTypedArray()) { _, i -> actions(context, items[i], onPick) }
+        }
+        dialog.show()
+    }
+
+    private fun actions(context: Context, item: Saved, onPick: (String) -> Unit) {
+        val pin = if (item.pinned) "إلغاء التثبيت" else "تثبيت"
+        MaterialAlertDialogBuilder(context)
+            .setTitle(item.name)
+            .setItems(arrayOf("استخدام", pin, "مسح")) { _, choice ->
+                if (choice == 0) {
+                    onPick(item.command)
+                } else {
+                    val all = load(context).toMutableList()
+                    val index = all.indexOf(item)
+                    if (index >= 0) {
+                        if (choice == 1) all[index] = item.copy(pinned = !item.pinned)
+                        else all.removeAt(index)
+                        store(context, all)
+                    }
+                    show(context, "", onPick)
+                }
+            }
+            .show()
+    }
+
+    private fun add(context: Context, current: String, onPick: (String) -> Unit) {
+        fun field(label: String, value: String = "") = EditText(context).apply {
+            hint = label
+            setText(value)
+        }
+        val name = field("الاسم")
+        val category = field("التصنيف (اختياري)")
+        val command = field("الأمر", current)
+        val form = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            val side = (24 * resources.displayMetrics.density).toInt()
+            setPadding(side, 0, side, 0)
+            addView(name)
+            addView(category)
+            addView(command)
+        }
+        MaterialAlertDialogBuilder(context)
+            .setTitle("حفظ أمر")
+            .setView(form)
+            .setPositiveButton("حفظ") { _, _ ->
+                val value = command.text.toString().trim()
+                if (value.isNotEmpty()) {
+                    val title = name.text.toString().trim().ifEmpty { value }
+                    store(context, load(context) + Saved(title, category.text.toString().trim(), value))
+                }
+                show(context, "", onPick)
+            }
+            .show()
+    }
+}

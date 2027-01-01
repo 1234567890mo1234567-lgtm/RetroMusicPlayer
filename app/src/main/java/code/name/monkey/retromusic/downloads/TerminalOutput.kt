@@ -183,14 +183,17 @@ object TerminalOutput {
     /** Picking an entry fills the input; Clear never wipes this persisted history. */
     fun showHistory(context: Context, onPick: (String) -> Unit) {
         val items = history(context)
-        if (items.isEmpty()) {
-            Toast.makeText(context, R.string.terminal_no_history, Toast.LENGTH_SHORT).show()
-            return
-        }
-        MaterialAlertDialogBuilder(context)
+        val dialog = MaterialAlertDialogBuilder(context)
             .setTitle(R.string.terminal_history)
-            .setItems(items.toTypedArray()) { _, index -> onPick(items[index]) }
-            .show()
+            .setNeutralButton("★ المحفوظة") { _, _ ->
+                CommandVault.show(context, items.firstOrNull().orEmpty(), onPick)
+            }
+        if (items.isEmpty()) {
+            dialog.setMessage(R.string.terminal_no_history)
+        } else {
+            dialog.setItems(items.toTypedArray()) { _, index -> onPick(items[index]) }
+        }
+        dialog.show()
     }
 
     fun copy(context: Context, text: CharSequence) {

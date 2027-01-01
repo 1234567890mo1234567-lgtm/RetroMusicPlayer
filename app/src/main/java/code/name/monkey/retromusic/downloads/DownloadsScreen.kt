@@ -21,6 +21,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.transition.AutoTransition
 import androidx.transition.TransitionManager
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.activities.TelegramDownload
+import code.name.monkey.retromusic.activities.TelegramLoginActivity
 import code.name.monkey.retromusic.adapter.downloads.DownloadQueueAdapter
 import code.name.monkey.retromusic.databinding.ActivityDownloadQueueBinding
 import code.name.monkey.retromusic.extensions.attachLiquidGlassPress
@@ -33,13 +35,31 @@ class DownloadsScreen(
     private val binding: ActivityDownloadQueueBinding,
     private val owner: LifecycleOwner,
 ) {
+    private fun openTelegram(link: String) {
+        context.startActivity(
+            Intent(context, TelegramLoginActivity::class.java).putExtra("link", link)
+        )
+    }
+
     fun bind() {
         DownloadQueueStore.initialize(context)
         val adapter = DownloadQueueAdapter(
-            onPause = { sendAction(DownloadQueueService.ACTION_PAUSE, it.id) },
-            onResume = { sendAction(DownloadQueueService.ACTION_RESUME, it.id) },
-            onRetry = { sendAction(DownloadQueueService.ACTION_RETRY, it.id) },
-            onCancel = { sendAction(DownloadQueueService.ACTION_CANCEL, it.id) }
+            onPause = {
+                if (it.id.startsWith("tg-")) TelegramDownload.cancel(it.id, DownloadStatus.PAUSED)
+                else sendAction(DownloadQueueService.ACTION_PAUSE, it.id)
+            },
+            onResume = {
+                if (it.id.startsWith("tg-")) openTelegram(it.url)
+                else sendAction(DownloadQueueService.ACTION_RESUME, it.id)
+            },
+            onRetry = {
+                if (it.id.startsWith("tg-")) openTelegram(it.url)
+                else sendAction(DownloadQueueService.ACTION_RETRY, it.id)
+            },
+            onCancel = {
+                if (it.id.startsWith("tg-")) TelegramDownload.cancel(it.id)
+                else sendAction(DownloadQueueService.ACTION_CANCEL, it.id)
+            }
         )
         binding.downloadList.layoutManager = LinearLayoutManager(context)
         binding.downloadList.adapter = adapter
