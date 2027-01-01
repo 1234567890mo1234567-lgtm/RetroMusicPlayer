@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.fragments.videos
 
+import code.name.monkey.retromusic.extensions.loadGlassBackground
 import code.name.monkey.retromusic.extensions.listBottomPadding
 import code.name.monkey.retromusic.adapter.video.VideoLayoutMode
 import androidx.core.view.updatePadding
@@ -79,6 +80,7 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentVideosBinding.bind(view)
+        loadGlassBackground(binding.glassBackground)
 
         mainActivity.setSupportActionBar(binding.appBarLayout.toolbar)
         binding.appBarLayout.title = getString(R.string.videos)
@@ -155,6 +157,11 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
 
         checkForMargins()
         refreshIfPermitted()
+    }
+
+    override fun onPlayingMetaChanged() {
+        super.onPlayingMetaChanged()
+        _binding?.let { loadGlassBackground(it.glassBackground) }
     }
 
     override fun onResume() {
