@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.fragments.base
 
+import code.name.monkey.retromusic.extensions.loadGlassBackground
 import code.name.monkey.retromusic.extensions.listBottomPadding
 import androidx.core.view.updatePadding
 import android.os.Bundle
@@ -53,6 +54,7 @@ abstract class AbsRecyclerViewFragment<A : RecyclerView.Adapter<*>, LM : Recycle
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentMainRecyclerBinding.bind(view)
+        loadGlassBackground(binding.glassBackground)
         postponeEnterTransition()
         view.doOnPreDraw { startPostponedEnterTransition() }
         mainActivity.setSupportActionBar(toolbar)
@@ -213,6 +215,11 @@ abstract class AbsRecyclerViewFragment<A : RecyclerView.Adapter<*>, LM : Recycle
             )
         }
         return false
+    }
+
+    override fun onPlayingMetaChanged() {
+        super.onPlayingMetaChanged()
+        _binding?.let { loadGlassBackground(it.glassBackground) }
     }
 
     override fun onResume() {
