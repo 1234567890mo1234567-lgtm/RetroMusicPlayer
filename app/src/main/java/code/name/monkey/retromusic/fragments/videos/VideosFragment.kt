@@ -159,6 +159,11 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
         refreshIfPermitted()
     }
 
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        _binding?.let { loadGlassBackground(it.glassBackground) }
+    }
+
     override fun onPlayingMetaChanged() {
         super.onPlayingMetaChanged()
         _binding?.let { loadGlassBackground(it.glassBackground) }
