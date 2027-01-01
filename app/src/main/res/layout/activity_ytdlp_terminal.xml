@@ -1,162 +1,329 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@drawable/bg_ios_space"
     android:fitsSystemWindows="true"
-    android:background="@drawable/bg_console_glass"
-    android:theme="@style/ThemeOverlay.MaterialComponents.Dark"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:theme="@style/ThemeOverlay.MaterialComponents.Dark">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:title="@string/ytdlp_terminal" />
+        android:background="@android:color/transparent"
+        app:title="@string/ytdlp_terminal"
+        app:titleTextColor="@color/ios_text_primary" />
 
-
-
+    <!-- Slim translucent progress bar -->
     <ProgressBar
         android:id="@+id/progress"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="3dp"
+        android:layout_marginHorizontal="14dp"
         android:max="100"
+        android:progressDrawable="@drawable/bg_ios_progress"
         android:visibility="gone" />
+
+    <!-- Compact top action pills -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipToPadding="false"
+        android:paddingHorizontal="12dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="6dp"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/quickButton"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_ios_glass_pill"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:letterSpacing="0"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                android:text="@string/terminal_commands"
+                android:textAllCaps="false"
+                android:textColor="@color/ios_text_primary"
+                android:textSize="12sp"
+                app:backgroundTint="@null" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/historyButton"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_ios_glass_pill"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:letterSpacing="0"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                android:text="@string/terminal_history"
+                android:textAllCaps="false"
+                android:textColor="@color/ios_text_primary"
+                android:textSize="12sp"
+                app:backgroundTint="@null" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/copyButton"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_ios_glass_pill"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:letterSpacing="0"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                android:text="@string/terminal_copy"
+                android:textAllCaps="false"
+                android:textColor="@color/ios_text_primary"
+                android:textSize="12sp"
+                app:backgroundTint="@null" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/clearButton"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_ios_glass_pill"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:letterSpacing="0"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                android:text="@string/terminal_clear"
+                android:textAllCaps="false"
+                android:textColor="@color/ios_accent_amber"
+                android:textSize="12sp"
+                app:backgroundTint="@null" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/queueButton"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_ios_glass_pill_active"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:letterSpacing="0"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                android:text="@string/terminal_to_downloads"
+                android:textAllCaps="false"
+                android:textColor="@color/ios_text_primary"
+                android:textSize="12sp"
+                app:backgroundTint="@null" />
+        </LinearLayout>
+    </HorizontalScrollView>
+
+    <!-- Slim CPU / RAM / Net telemetry strip + status badge -->
+    <LinearLayout
+        android:id="@+id/metricsStrip"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginBottom="6dp"
+        android:background="@drawable/bg_ios_glass_pill"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="6dp">
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/statusBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_ios_status_badge"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="2dp"
+            android:text="@string/terminal_status_ready"
+            android:textColor="@color/ios_accent_cyan"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/cpuMetric"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:textColor="@color/ios_text_secondary"
+            android:textSize="10sp"
+            tools:text="CPU 4c" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/ramMetric"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:fontFamily="monospace"
+            android:textColor="@color/ios_text_secondary"
+            android:textSize="10sp"
+            tools:text="RAM 58%" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/netMetric"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:fontFamily="monospace"
+            android:textColor="@color/ios_accent_cyan"
+            android:textSize="10sp"
+            tools:text="NET 0 KB/s" />
+    </LinearLayout>
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="2"
         android:paddingHorizontal="16dp"
-        android:paddingVertical="8dp"
-        android:textAppearance="@style/TextViewBody2" />
+        android:paddingBottom="6dp"
+        android:textAlignment="viewStart"
+        android:textAppearance="@style/TextViewBody2"
+        android:textColor="@color/ios_text_secondary"
+        android:textSize="12sp"
+        tools:text="Ready" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/quickButton"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:padding="0dp"
-            android:maxLines="1"
-            android:textSize="13sp"
-            android:letterSpacing="0"
-            android:textColor="#B9C6FF"
-            android:text="@string/terminal_commands" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/historyButton"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:padding="0dp"
-            android:maxLines="1"
-            android:textSize="13sp"
-            android:letterSpacing="0"
-            android:textColor="#B9C6FF"
-            android:text="@string/terminal_history" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/copyButton"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:padding="0dp"
-            android:maxLines="1"
-            android:textSize="13sp"
-            android:letterSpacing="0"
-            android:textColor="#B9C6FF"
-            android:text="@string/terminal_copy" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/clearButton"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:padding="0dp"
-            android:maxLines="1"
-            android:textSize="13sp"
-            android:letterSpacing="0"
-            android:textColor="#B9C6FF"
-            android:text="@string/terminal_clear" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/queueButton"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:padding="0dp"
-            android:maxLines="1"
-            android:textSize="13sp"
-            android:letterSpacing="0"
-            android:textColor="#B9C6FF"
-            android:text="@string/terminal_to_downloads" />
-    </LinearLayout>
-
+    <!-- Scrollable output surface with elastic overscroll + command result cards -->
     <ScrollView
         android:id="@+id/outputScroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
+        android:layout_marginHorizontal="12dp"
         android:layout_weight="1"
-        android:background="#66050810"
-        android:fillViewport="true">
-
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/output"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:padding="12dp"
-            android:textIsSelectable="true"
-            android:textColor="#E6E6E6"
-            android:textSize="12sp" />
-    </ScrollView>
-<LinearLayout android:id="@+id/bottomBar" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
-    <com.google.android.material.textfield.TextInputLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        app:boxStrokeColor="#00E6A0"
-        android:hint="@string/ytdlp_terminal_hint">
-
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/commandInput"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:gravity="top|start"
-            android:imeOptions="actionDone"
-            android:inputType="textMultiLine|textNoSuggestions"
-            android:minLines="2"
-            android:maxLines="5" />
-    </com.google.android.material.textfield.TextInputLayout>
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="end"
-        android:orientation="horizontal"
-        android:paddingHorizontal="16dp"
+        android:background="@drawable/bg_ios_glass_card"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:overScrollMode="always"
         android:paddingVertical="8dp">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/stopButton"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/ytdlp_terminal_stop"
-            android:visibility="gone" />
+            android:orientation="vertical">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/runButton"
-            android:textColor="#101426"
-            android:layout_width="wrap_content"
+            <LinearLayout
+                android:id="@+id/logCardsContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/output"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="10dp"
+                android:textAlignment="viewStart"
+                android:textColor="#E8EDF7"
+                android:textIsSelectable="true"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Floating bottom frosted capsule input + Run/Stop button -->
+    <LinearLayout
+        android:id="@+id/bottomBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="10dp"
+        android:background="@drawable/bg_ios_capsule_dock"
+        android:gravity="center_vertical"
+        android:orientation="vertical"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="8dp">
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/ytdlp_terminal_run" />
+            android:hint="@string/ytdlp_terminal_hint"
+            app:boxBackgroundColor="@android:color/transparent"
+            app:boxBackgroundMode="none"
+            app:hintTextColor="@color/ios_text_secondary">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/commandInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:gravity="top|start"
+                android:imeOptions="actionDone"
+                android:inputType="textMultiLine|textNoSuggestions"
+                android:maxLines="4"
+                android:minLines="1"
+                android:textColor="@color/ios_text_primary"
+                android:textColorHint="@color/ios_text_secondary"
+                android:textSize="13sp" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="end|center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/stopButton"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_ios_glass_pill"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/ytdlp_terminal_stop"
+                android:textAllCaps="false"
+                android:textColor="@color/ios_accent_red"
+                android:visibility="gone"
+                app:backgroundTint="@null" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/runButton"
+                android:layout_width="wrap_content"
+                android:layout_height="38dp"
+                android:backgroundTint="@color/ios_accent_cyan"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="20dp"
+                android:text="@string/ytdlp_terminal_run"
+                android:textAllCaps="false"
+                android:textColor="#06131C"
+                android:textStyle="bold"
+                app:cornerRadius="20dp" />
+        </LinearLayout>
     </LinearLayout>
-</LinearLayout>
 </LinearLayout>

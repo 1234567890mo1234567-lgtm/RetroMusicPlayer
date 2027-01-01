@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [ dev ]
 
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -13,6 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: gradle/actions/wrapper-validation@v4
+      - uses: ./.github/actions/tdlib
       - uses: actions/setup-java@v4
         with:
           distribution: 'zulu'
@@ -25,6 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/tdlib
       - uses: actions/setup-java@v4
         with:
           distribution: 'zulu'

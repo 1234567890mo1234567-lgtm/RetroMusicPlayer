@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.activities.base
 
+import code.name.monkey.retromusic.MINI_PLAYER_DISMISSED
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
 import android.content.Intent
@@ -192,7 +193,8 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
                     }
 
                     STATE_HIDDEN -> {
-                        MusicPlayerRemote.clearQueue()
+                        // Swiped away: playback and the notification carry on
+                        bottomSheet.post { PreferenceUtil.miniPlayerDismissed = true }
                     }
 
                     else -> {
@@ -205,6 +207,25 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
 
     fun getBottomSheetBehavior() = bottomSheetBehavior
 
+    /** Set by screens that offer their own restore button, such as the browser rail. */
+    var restoreChipSuppressed = false
+        set(value) {
+            field = value
+            updateRestoreChip()
+        }
+
+    fun restoreMiniPlayer() {
+        PreferenceUtil.miniPlayerDismissed = false
+    }
+
+    private fun updateRestoreChip() {
+        if (!::binding.isInitialized) return
+        binding.miniPlayerRestore.isVisible = PreferenceUtil.miniPlayerDismissed &&
+            !restoreChipSuppressed &&
+            panelState != STATE_EXPANDED &&
+            MusicPlayerRemote.playingQueue.isNotEmpty()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (!hasPermissions()) {
@@ -213,8 +234,13 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
         }
         binding = SlidingMusicPanelLayoutBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        binding.miniPlayerRestore.setOnClickListener { restoreMiniPlayer() }
         binding.root.setOnApplyWindowInsetsListener { _, insets ->
-            windowInsets = WindowInsetsCompat.toWindowInsetsCompat(insets)
+            val compat = WindowInsetsCompat.toWindowInsetsCompat(insets)
+            windowInsets = compat
+            binding.miniPlayerRestore.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = compat.getBottomInsets() + dip(R.dimen.mini_player_restore_margin)
+            }
             insets
         }
         chooseFragmentForTheme()
@@ -257,6 +283,8 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
 
     override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences, key: String?) {
         when (key) {
+            MINI_PLAYER_DISMISSED -> hideBottomSheet(MusicPlayerRemote.playingQueue.isEmpty())
+
             SWIPE_DOWN_DISMISS -> {
                 bottomSheetBehavior.isHideable = PreferenceUtil.swipeDownToDismiss
             }
@@ -355,6 +383,7 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
 
     open fun onPanelCollapsed() {
         setMiniPlayerAlphaProgress(0F)
+        updateRestoreChip()
         // restore values
         animateNavigationBarColor(surfaceColor())
         setLightStatusBarAuto()
@@ -365,6 +394,7 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
 
     open fun onPanelExpanded() {
         setMiniPlayerAlphaProgress(1F)
+        updateRestoreChip()
         onPaletteColorChanged()
         //playerFragment?.onShow()
     }
@@ -498,7 +528,7 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
     ) {
         val heightOfBar = windowInsets.getBottomInsets() + dip(R.dimen.mini_player_height)
         val heightOfBarWithTabs = heightOfBar + dip(R.dimen.bottom_nav_height)
-        if (hide) {
+        if (hide || PreferenceUtil.miniPlayerDismissed) {
             bottomSheetBehavior.peekHeight = (-windowInsets.getBottomInsets()).coerceAtLeast(0)
             bottomSheetBehavior.state = STATE_COLLAPSED
             libraryViewModel.setFabMargin(
@@ -534,6 +564,7 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
                 }
             }
         }
+        updateRestoreChip()
     }
 
     fun setAllowDragging(allowDragging: Boolean) {

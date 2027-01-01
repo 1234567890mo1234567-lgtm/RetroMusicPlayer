@@ -27,6 +27,8 @@ android {
         versionCode = 10703
         versionName = "7.0.3"
 
+        buildConfigField("String", "TELEGRAM_API_ID", "\"${System.getenv("TELEGRAM_API_ID")?.trim().orEmpty()}\"")
+        buildConfigField("String", "TELEGRAM_API_HASH", "\"${System.getenv("TELEGRAM_API_HASH")?.trim().orEmpty()}\"")
         buildConfigField("String", "GOOGLE_PLAY_LICENSING_KEY", "\"${getProperty(getProperties("../public.properties"), "GOOGLE_PLAY_LICENSE_KEY")}\"")
     }
     val signingProperties = getProperties("retro.properties")

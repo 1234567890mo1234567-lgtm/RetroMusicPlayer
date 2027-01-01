@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<lint>
+    <!-- TDLib Java sources are added by CI and TdApi.java is too large for lint to read -->
+    <issue id="LintError">
+        <ignore path="src/main/java/org/drinkless" />
+    </issue>
+</lint>

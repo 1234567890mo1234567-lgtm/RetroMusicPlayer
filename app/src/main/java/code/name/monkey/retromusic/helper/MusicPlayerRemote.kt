@@ -14,6 +14,7 @@
  */
 package code.name.monkey.retromusic.helper
 
+import code.name.monkey.retromusic.util.PreferenceUtil
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.*
@@ -174,6 +175,8 @@ object MusicPlayerRemote : KoinComponent {
     }
 
     fun playSongAt(position: Int) {
+        // Picking a track brings a swiped-away mini player back
+        PreferenceUtil.miniPlayerDismissed = false
         musicService?.playSongAt(position)
     }
 
@@ -230,6 +233,7 @@ object MusicPlayerRemote : KoinComponent {
     }
 
     private fun doOpenQueue(queue: List<Song>, startPosition: Int, startPlaying: Boolean, shuffleMode: Int) {
+        PreferenceUtil.miniPlayerDismissed = false
         if (!tryToHandleOpenPlayingQueue(
                 queue,
                 startPosition,

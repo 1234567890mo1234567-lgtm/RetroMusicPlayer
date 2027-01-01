@@ -1,58 +1,219 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@drawable/bg_ios_space"
     android:fitsSystemWindows="true"
-    android:background="@drawable/bg_console_glass"
-    android:theme="@style/ThemeOverlay.MaterialComponents.Dark"
-    android:orientation="vertical">
+    android:orientation="vertical"
+    android:theme="@style/ThemeOverlay.MaterialComponents.Dark">
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
-        android:title="@string/downloads" />
+        android:background="@android:color/transparent"
+        app:title="@string/downloads"
+        app:titleTextColor="@color/ios_text_primary" />
 
-    <com.google.android.material.textview.MaterialTextView
-        android:id="@+id/summary"
+    <!-- Paste a link and download, on the same screen as the queue -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="16dp"
-        android:textColor="#FFFFFF"
-        android:textAppearance="@style/TextViewSubtitle1" />
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_ios_glass_card"
+        android:orientation="vertical"
+        android:padding="12dp">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/openFolder"
-        style="@style/Widget.MaterialComponents.Button.TextButton"
-        android:layout_width="wrap_content"
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/urlLayout"
+            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="@string/download_url_hint">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/urlInput"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:imeOptions="actionDone"
+                android:inputType="textUri"
+                android:maxLines="1" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <RadioGroup
+                android:id="@+id/mediaTypeGroup"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <com.google.android.material.radiobutton.MaterialRadioButton
+                    android:id="@+id/videoRadio"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="@string/download_video" />
+
+                <com.google.android.material.radiobutton.MaterialRadioButton
+                    android:id="@+id/audioRadio"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:text="@string/download_audio" />
+            </RadioGroup>
+
+            <Spinner
+                android:id="@+id/qualitySpinner"
+                android:layout_width="0dp"
+                android:layout_height="40dp"
+                android:layout_weight="1"
+                android:contentDescription="@string/download_quality" />
+        </LinearLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/downloadButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/download_start" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/searchButton"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/search_downloads"
+                android:textAllCaps="false" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/terminalButton"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/ytdlp_terminal"
+                android:textAllCaps="false" />
+        </LinearLayout>
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/downloadStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="@color/ios_text_primary"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- Frosted summary & quick controls card -->
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="end"
-        android:layout_marginEnd="12dp"
-        android:text="@string/download_open_folder" />
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/bg_ios_glass_card"
+        android:orientation="vertical"
+        android:padding="14dp">
 
-    <com.google.android.material.button.MaterialButton android:id="@+id/clearFinished" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:textColor="#B9AEFF" app:strokeColor="#44478A" android:text="@string/download_clear_finished" android:layout_gravity="end" android:layout_marginEnd="12dp"/>
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/summary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAlignment="viewStart"
+            android:textAppearance="@style/TextViewSubtitle1"
+            android:textColor="@color/ios_text_primary"
+            android:textStyle="bold"
+            tools:text="Active: 1 · Paused: 1 · Done: 2 · Failed: 0" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/openFolder"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_ios_glass_pill"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:letterSpacing="0"
+                android:paddingHorizontal="12dp"
+                android:text="@string/download_open_folder"
+                android:textAllCaps="false"
+                android:textColor="@color/ios_accent_cyan"
+                android:textSize="12sp"
+                app:backgroundTint="@null" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/clearFinished"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:background="@drawable/bg_ios_glass_pill"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:letterSpacing="0"
+                android:paddingHorizontal="12dp"
+                android:text="@string/download_clear_finished"
+                android:textAllCaps="false"
+                android:textColor="@color/ios_accent_lavender"
+                android:textSize="12sp"
+                app:backgroundTint="@null" />
+        </LinearLayout>
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/wifiOnly"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="@string/download_wifi_only"
+            android:textAlignment="viewStart"
+            android:textColor="@color/ios_text_secondary"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <!-- Frosted search capsule -->
     <EditText
         android:id="@+id/search"
         android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:layout_marginHorizontal="16dp"
+        android:layout_height="44dp"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_ios_glass_pill"
+        android:drawableStart="@drawable/ic_search"
+        android:drawablePadding="10dp"
+        android:drawableTint="@color/ios_text_secondary"
         android:hint="@string/download_search_history"
+        android:importantForAutofill="no"
         android:inputType="text"
-        android:textColor="#FFFFFF"
-        android:textColorHint="#8D93B5" />
-
-    <com.google.android.material.switchmaterial.SwitchMaterial
-        android:id="@+id/wifiOnly"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
         android:paddingHorizontal="16dp"
-        android:text="@string/download_wifi_only"
-        android:textColor="#FFFFFF" />
+        android:singleLine="true"
+        android:textAlignment="viewStart"
+        android:textColor="@color/ios_text_primary"
+        android:textColorHint="@color/ios_text_secondary"
+        android:textSize="13sp" />
 
+    <!-- Unified frosted filter pills with live counts -->
     <HorizontalScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:clipToPadding="false"
         android:paddingHorizontal="12dp"
         android:scrollbars="none">
 
@@ -60,9 +221,11 @@
             android:id="@+id/filters"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            app:chipSpacingHorizontal="6dp"
             app:selectionRequired="true"
             app:singleLine="true"
             app:singleSelection="true">
+
             <com.google.android.material.chip.Chip
                 android:id="@+id/filterAll"
                 style="@style/Widget.MaterialComponents.Chip.Choice"
@@ -70,7 +233,12 @@
                 android:layout_height="wrap_content"
                 android:checkable="true"
                 android:checked="true"
-                android:text="@string/download_filter_all" />
+                android:text="@string/download_filter_all"
+                android:textColor="@color/ios_text_primary"
+                app:chipBackgroundColor="@color/ios_chip_bg"
+                app:chipStrokeColor="@color/ios_chip_stroke"
+                app:chipStrokeWidth="1dp" />
+
             <com.google.android.material.chip.Chip
                 android:id="@+id/filterActive"
                 style="@style/Widget.MaterialComponents.Chip.Choice"
@@ -78,7 +246,12 @@
                 android:layout_height="wrap_content"
                 android:checkable="true"
                 android:checked="false"
-                android:text="@string/download_filter_active" />
+                android:text="@string/download_filter_active"
+                android:textColor="@color/ios_text_primary"
+                app:chipBackgroundColor="@color/ios_chip_bg"
+                app:chipStrokeColor="@color/ios_chip_stroke"
+                app:chipStrokeWidth="1dp" />
+
             <com.google.android.material.chip.Chip
                 android:id="@+id/filterPaused"
                 style="@style/Widget.MaterialComponents.Chip.Choice"
@@ -86,7 +259,12 @@
                 android:layout_height="wrap_content"
                 android:checkable="true"
                 android:checked="false"
-                android:text="@string/download_filter_paused" />
+                android:text="@string/download_filter_paused"
+                android:textColor="@color/ios_text_primary"
+                app:chipBackgroundColor="@color/ios_chip_bg"
+                app:chipStrokeColor="@color/ios_chip_stroke"
+                app:chipStrokeWidth="1dp" />
+
             <com.google.android.material.chip.Chip
                 android:id="@+id/filterCompleted"
                 style="@style/Widget.MaterialComponents.Chip.Choice"
@@ -94,7 +272,12 @@
                 android:layout_height="wrap_content"
                 android:checkable="true"
                 android:checked="false"
-                android:text="@string/download_filter_completed" />
+                android:text="@string/download_filter_completed"
+                android:textColor="@color/ios_text_primary"
+                app:chipBackgroundColor="@color/ios_chip_bg"
+                app:chipStrokeColor="@color/ios_chip_stroke"
+                app:chipStrokeWidth="1dp" />
+
             <com.google.android.material.chip.Chip
                 android:id="@+id/filterFailed"
                 style="@style/Widget.MaterialComponents.Chip.Choice"
@@ -102,7 +285,12 @@
                 android:layout_height="wrap_content"
                 android:checkable="true"
                 android:checked="false"
-                android:text="@string/download_filter_failed" />
+                android:text="@string/download_filter_failed"
+                android:textColor="@color/ios_text_primary"
+                app:chipBackgroundColor="@color/ios_chip_bg"
+                app:chipStrokeColor="@color/ios_chip_stroke"
+                app:chipStrokeWidth="1dp" />
+
             <com.google.android.material.chip.Chip
                 android:id="@+id/filterTelegram"
                 style="@style/Widget.MaterialComponents.Chip.Choice"
@@ -110,7 +298,11 @@
                 android:layout_height="wrap_content"
                 android:checkable="true"
                 android:checked="false"
-                android:text="@string/download_filter_telegram" />
+                android:text="@string/download_filter_telegram"
+                android:textColor="@color/ios_text_primary"
+                app:chipBackgroundColor="@color/ios_chip_bg"
+                app:chipStrokeColor="@color/ios_chip_stroke"
+                app:chipStrokeWidth="1dp" />
         </com.google.android.material.chip.ChipGroup>
     </HorizontalScrollView>
 
@@ -124,15 +316,21 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
-            android:paddingVertical="8dp" />
+            android:overScrollMode="always"
+            android:paddingVertical="8dp"
+            tools:listitem="@layout/item_download" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/empty"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
+            android:background="@drawable/bg_ios_glass_card"
+            android:paddingHorizontal="24dp"
+            android:paddingVertical="18dp"
             android:text="@string/download_queue_empty"
             android:textAppearance="@style/TextViewSubtitle1"
+            android:textColor="@color/ios_text_secondary"
             android:visibility="gone" />
     </FrameLayout>
 </LinearLayout>

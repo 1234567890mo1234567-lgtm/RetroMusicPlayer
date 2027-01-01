@@ -93,6 +93,7 @@ import code.name.monkey.retromusic.SONG_GRID_STYLE
 import code.name.monkey.retromusic.SONG_SORT_ORDER
 import code.name.monkey.retromusic.START_DIRECTORY
 import code.name.monkey.retromusic.SWIPE_ANYWHERE_NOW_PLAYING
+import code.name.monkey.retromusic.MINI_PLAYER_DISMISSED
 import code.name.monkey.retromusic.SWIPE_DOWN_DISMISS
 import code.name.monkey.retromusic.TAB_TEXT_MODE
 import code.name.monkey.retromusic.TOGGLE_ADD_CONTROLS
@@ -867,6 +868,12 @@ object PreferenceUtil {
 
     val swipeAnywhereToChangeSong
         get() = sharedPreferences.getBoolean(SWIPE_ANYWHERE_NOW_PLAYING, true)
+
+    var miniPlayerDismissed
+        get() = sharedPreferences.getBoolean(MINI_PLAYER_DISMISSED, false)
+        set(value) = sharedPreferences.edit {
+            putBoolean(MINI_PLAYER_DISMISSED, value)
+        }
 
     val swipeDownToDismiss
         get() = sharedPreferences.getBoolean(SWIPE_DOWN_DISMISS, true)

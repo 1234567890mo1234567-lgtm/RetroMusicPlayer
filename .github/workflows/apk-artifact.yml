@@ -1,0 +1,39 @@
+name: Debug APK Artifacts
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/telegram-downloader]
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/tdlib
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Signing
+        env:
+          SIGNING_KEYSTORE_GITHUB: ${{ secrets.SIGNING_KEYSTORE_GITHUB }}
+          SIGNING_PROPERTIES_GITHUB: ${{ secrets.SIGNING_PROPERTIES_GITHUB }}
+        run: ./ci_signing_setup.sh
+      - name: Assemble debug APKs
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: ./gradlew :app:assembleNormalDebug :app:assembleFdroidDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: debug-apks
+          path: app/build/outputs/apk/**/*.apk
+          retention-days: 14
+          if-no-files-found: error

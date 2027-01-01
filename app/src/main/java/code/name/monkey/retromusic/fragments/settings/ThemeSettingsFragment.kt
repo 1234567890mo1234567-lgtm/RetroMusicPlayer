@@ -14,6 +14,23 @@
  */
 package code.name.monkey.retromusic.fragments.settings
 
+import com.bumptech.glide.request.transition.Transition
+import com.bumptech.glide.request.target.CustomTarget
+import com.bumptech.glide.Glide
+import code.name.monkey.retromusic.activities.MainActivity
+import androidx.core.graphics.drawable.IconCompat
+import androidx.core.content.pm.ShortcutManagerCompat
+import androidx.core.content.pm.ShortcutInfoCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
+import android.widget.Toast
+import android.widget.EditText
+import android.net.Uri
+import android.graphics.drawable.Drawable
+import android.graphics.Rect
+import android.graphics.Canvas
+import android.graphics.Bitmap
+import android.content.Intent
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import code.name.monkey.retromusic.util.AppIconManager
 import androidx.core.content.ContextCompat
@@ -46,6 +63,50 @@ import com.google.android.material.color.DynamicColors
  */
 
 class ThemeSettingsFragment : AbsSettingsFragment() {
+    private val shortcutPicture =
+        registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) askShortcutName(uri)
+        }
+
+    private fun askShortcutName(picture: Uri) {
+        val input = EditText(requireContext()).apply { setText(R.string.app_name) }
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.shortcut_name)
+            .setView(input)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                pinShortcut(picture, input.text.toString().trim())
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun pinShortcut(picture: Uri, name: String) {
+        val appContext = requireContext().applicationContext
+        Glide.with(appContext).asBitmap().load(picture).centerCrop()
+            .into(object : CustomTarget<Bitmap>(288, 288) {
+                override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
+                    // An adaptive icon only shows the middle two thirds of its canvas
+                    val canvasBitmap = Bitmap.createBitmap(432, 432, Bitmap.Config.ARGB_8888)
+                    Canvas(canvasBitmap).drawBitmap(resource, null, Rect(72, 72, 360, 360), null)
+                    val label = name.ifEmpty { appContext.getString(R.string.app_name) }
+                    val shortcut = ShortcutInfoCompat.Builder(
+                        appContext, "photo_" + System.currentTimeMillis()
+                    )
+                        .setShortLabel(label)
+                        .setIcon(IconCompat.createWithAdaptiveBitmap(canvasBitmap))
+                        .setIntent(
+                            Intent(appContext, MainActivity::class.java).setAction(Intent.ACTION_MAIN)
+                        )
+                        .build()
+                    if (!ShortcutManagerCompat.requestPinShortcut(appContext, shortcut, null)) {
+                        Toast.makeText(appContext, R.string.shortcut_failed, Toast.LENGTH_LONG).show()
+                    }
+                }
+
+                override fun onLoadCleared(placeholder: Drawable?) = Unit
+            })
+    }
+
     private fun showAppIconDialog() {
         val context = requireContext()
         val icons = AppIconManager.AppIcon.values()
@@ -76,6 +137,11 @@ class ThemeSettingsFragment : AbsSettingsFragment() {
                 dialog.dismiss()
             }
             .setNegativeButton(android.R.string.cancel, null)
+            .setNeutralButton(R.string.shortcut_from_photo) { _, _ ->
+                shortcutPicture.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+            }
             .show()
     }
 
@@ -93,6 +159,16 @@ class ThemeSettingsFragment : AbsSettingsFragment() {
                 }
                 restartActivity()
                 true
+            }
+        }
+
+        listOf("pref_player_canvas_mode", "pref_tiktok_swipe_axis").forEach { key ->
+            findPreference<Preference>(key)?.let { preference ->
+                setSummary(preference)
+                preference.setOnPreferenceChangeListener { changed, value ->
+                    setSummary(changed, value)
+                    true
+                }
             }
         }
 

@@ -14,6 +14,9 @@
  */
 package code.name.monkey.retromusic.fragments.base
 
+import code.name.monkey.retromusic.extensions.loadGlassBackground
+import code.name.monkey.retromusic.extensions.listBottomPadding
+import androidx.core.view.updatePadding
 import android.os.Bundle
 import android.view.*
 import androidx.annotation.StringRes
@@ -51,6 +54,7 @@ abstract class AbsRecyclerViewFragment<A : RecyclerView.Adapter<*>, LM : Recycle
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentMainRecyclerBinding.bind(view)
+        loadGlassBackground(binding.glassBackground)
         postponeEnterTransition()
         view.doOnPreDraw { startPostponedEnterTransition() }
         mainActivity.setSupportActionBar(toolbar)
@@ -84,6 +88,7 @@ abstract class AbsRecyclerViewFragment<A : RecyclerView.Adapter<*>, LM : Recycle
             binding.shuffleButton.isVisible = false
         }
         libraryViewModel.getFabMargin().observe(viewLifecycleOwner) {
+            recyclerView.updatePadding(bottom = listBottomPadding(it))
             binding.shuffleButton.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = it
             }
@@ -210,6 +215,16 @@ abstract class AbsRecyclerViewFragment<A : RecyclerView.Adapter<*>, LM : Recycle
             )
         }
         return false
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        _binding?.let { loadGlassBackground(it.glassBackground) }
+    }
+
+    override fun onPlayingMetaChanged() {
+        super.onPlayingMetaChanged()
+        _binding?.let { loadGlassBackground(it.glassBackground) }
     }
 
     override fun onResume() {

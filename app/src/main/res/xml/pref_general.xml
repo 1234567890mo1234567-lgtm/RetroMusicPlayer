@@ -46,6 +46,33 @@
     </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
 
     <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
+        android:layout="@layout/preference_category_title"
+        android:title="@string/video_player_settings">
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEListPreference
+            android:defaultValue="fit"
+            android:entries="@array/video_canvas_titles"
+            android:entryValues="@array/video_canvas_values"
+            android:key="pref_player_canvas_mode"
+            android:layout="@layout/list_item_view"
+            android:negativeButtonText="@null"
+            android:positiveButtonText="@null"
+            android:title="@string/video_canvas_mode"
+            app:icon="@drawable/ic_fullscreen" />
+
+        <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEListPreference
+            android:defaultValue="vertical"
+            android:entries="@array/video_swipe_titles"
+            android:entryValues="@array/video_swipe_values"
+            android:key="pref_tiktok_swipe_axis"
+            android:layout="@layout/list_item_view"
+            android:negativeButtonText="@null"
+            android:positiveButtonText="@null"
+            android:title="@string/video_swipe_direction"
+            app:icon="@drawable/ic_play_arrow_white_48dp" />
+    </code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory>
+
+    <code.name.monkey.appthemehelper.common.prefs.supportv7.ATEPreferenceCategory
         android:key="category_color"
         android:layout="@layout/preference_category_title"
         android:title="@string/colors">

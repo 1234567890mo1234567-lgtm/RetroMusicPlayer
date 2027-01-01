@@ -4,6 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@android:color/black"
+    android:layoutDirection="locale"
     android:keepScreenOn="true">
 
     <androidx.media3.ui.PlayerView
@@ -12,8 +13,7 @@
         android:layout_height="match_parent"
         app:resize_mode="fit"
         app:show_buffering="when_playing"
-        app:show_subtitle_button="true"
-        app:use_controller="true" />
+        app:use_controller="false" />
 
     <LinearLayout
         android:id="@+id/overlayControls"
@@ -32,7 +32,8 @@
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/back"
             android:padding="12dp"
-            android:src="@drawable/ic_arrow_back" />
+            android:src="@drawable/ic_arrow_back"
+            app:tint="@android:color/white" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/videoTitle"
@@ -49,27 +50,219 @@
             android:id="@+id/speedButton"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:minWidth="48dp"
+            android:layout_height="40dp"
+            android:minWidth="42dp"
             android:text="1×"
-            android:textColor="@android:color/white" />
+            android:textColor="@android:color/white"
+            android:textSize="12sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/audioOnlyButton"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:minWidth="48dp"
+            android:text="@string/video_audio_only_short"
+            android:textColor="@android:color/white"
+            android:textSize="11sp" />
 
         <ImageButton
             android:id="@+id/pipButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/video_picture_in_picture"
-            android:padding="12dp"
-            android:src="@drawable/ic_picture_in_picture" />
+            android:padding="10dp"
+            android:src="@drawable/ic_picture_in_picture"
+            app:tint="@android:color/white" />
 
         <ImageButton
             android:id="@+id/fullscreenButton"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/video_fullscreen"
-            android:padding="12dp"
-            android:src="@drawable/ic_fullscreen" />
+            android:padding="10dp"
+            android:src="@drawable/ic_fullscreen"
+            app:tint="@android:color/white" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/centerControls"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/seekBackwardButton"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="64dp"
+            android:layout_height="56dp"
+            android:contentDescription="@string/video_seek_backward"
+            android:text="−5s"
+            android:textColor="@android:color/white" />
+
+        <ImageButton
+            android:id="@+id/centerPlayPauseButton"
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/action_play_pause"
+            android:padding="14dp"
+            android:src="@drawable/ic_play_arrow_white_48dp"
+            app:tint="@android:color/white" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/seekForwardButton"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="72dp"
+            android:layout_height="56dp"
+            android:contentDescription="@string/video_seek_forward"
+            android:text="+15s"
+            android:textColor="@android:color/white" />
+    </LinearLayout>
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/swipeCue"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center|end"
+        android:layout_marginEnd="8dp"
+        android:background="#55000000"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="6dp"
+        android:rotation="90"
+        android:text="@string/video_swipe_cue"
+        android:textColor="#E6FFFFFF"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
+    <LinearLayout
+        android:id="@+id/bottomScrim"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_video_bottom_scrim"
+        android:orientation="vertical"
+        android:paddingHorizontal="18dp"
+        android:paddingTop="40dp"
+        android:paddingBottom="18dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/counterLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_video_counter"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="4dp"
+                android:textColor="@android:color/white"
+                android:textSize="11sp" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <ImageButton
+                android:id="@+id/favoriteButton"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_add_to_favorites"
+                android:padding="10dp"
+                android:src="@drawable/ic_favorite_border"
+                app:tint="@android:color/white" />
+
+            <ImageButton
+                android:id="@+id/shareButton"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/share_video"
+                android:padding="10dp"
+                android:src="@drawable/ic_share"
+                app:tint="@android:color/white" />
+        </LinearLayout>
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/bottomVideoTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:paddingTop="4dp"
+            android:textAppearance="@style/TextViewSubtitle1"
+            android:textColor="@android:color/white" />
+
+        <SeekBar
+            android:id="@+id/videoSeekBar"
+            android:layout_width="match_parent"
+            android:layout_height="32dp"
+            android:contentDescription="@string/video_progress"
+            android:max="1000"
+            android:paddingHorizontal="0dp"
+            android:progressBackgroundTint="#66FFFFFF"
+            android:progressTint="@android:color/white"
+            android:thumbTint="@android:color/white" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/positionLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#D6FFFFFF"
+                android:textSize="11sp" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/durationLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#D6FFFFFF"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingTop="8dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/captionsButton"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:minWidth="48dp"
+                android:text="CC"
+                android:textColor="@android:color/white" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/settingsButton"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:text="@string/video_settings_quality"
+                android:textColor="@android:color/white"
+                android:textSize="12sp" />
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

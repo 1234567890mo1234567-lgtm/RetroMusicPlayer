@@ -3,4 +3,7 @@
     <external-path
         name="external_files"
         path="." />
+    <files-path
+        name="run_photos"
+        path="run_photos/" />
 </paths>

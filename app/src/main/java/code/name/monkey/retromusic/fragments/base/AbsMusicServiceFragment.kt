@@ -33,13 +33,15 @@ open class AbsMusicServiceFragment(@LayoutRes layout: Int) : Fragment(layout),
     IMusicServiceEventListener {
 
     val navOptions by lazy {
+        // Arabic reads right to left, so the pages slide the other way
+        val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         navOptions {
             launchSingleTop = false
             anim {
-                enter = R.anim.retro_fragment_open_enter
-                exit = R.anim.retro_fragment_open_exit
-                popEnter = R.anim.retro_fragment_close_enter
-                popExit = R.anim.retro_fragment_close_exit
+                enter = if (rtl) R.anim.ios_push_enter_rtl else R.anim.ios_push_enter
+                exit = if (rtl) R.anim.ios_push_exit_rtl else R.anim.ios_push_exit
+                popEnter = if (rtl) R.anim.ios_pop_enter_rtl else R.anim.ios_pop_enter
+                popExit = if (rtl) R.anim.ios_pop_exit_rtl else R.anim.ios_pop_exit
             }
         }
     }

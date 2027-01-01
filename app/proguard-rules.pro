@@ -79,3 +79,6 @@
 -keep public class * implements java.lang.reflect.Type
 -keep class com.yausername.** { *; }
 -keep class org.apache.commons.compress.archivers.zip.** { *; }
+
+# TDLib reads these classes by name from native code
+-keep class org.drinkless.tdlib.** { *; }

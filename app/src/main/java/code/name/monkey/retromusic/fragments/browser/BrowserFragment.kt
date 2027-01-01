@@ -6,6 +6,14 @@
  */
 package code.name.monkey.retromusic.fragments.browser
 
+import code.name.monkey.retromusic.util.PreferenceUtil
+import code.name.monkey.retromusic.helper.MusicPlayerRemote
+import code.name.monkey.retromusic.extensions.miniPlayerPadding
+import code.name.monkey.retromusic.MINI_PLAYER_DISMISSED
+import android.view.ViewConfiguration
+import android.view.MotionEvent
+import android.view.Gravity
+import android.content.SharedPreferences
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
@@ -37,6 +45,8 @@ import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.activities.DownloadActivity
 import code.name.monkey.retromusic.activities.MainActivity
 import code.name.monkey.retromusic.databinding.FragmentBrowserBinding
+import code.name.monkey.retromusic.extensions.attachLiquidGlassPress
+import code.name.monkey.retromusic.extensions.fadeToggle
 import code.name.monkey.retromusic.extensions.loadGlassBackground
 import code.name.monkey.retromusic.extensions.popIn
 import code.name.monkey.retromusic.extensions.setDrifting
@@ -58,6 +68,10 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private val dismissListener =
+        SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == MINI_PLAYER_DISMISSED) updatePlayerButton()
+        }
 
     private val filePicker =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -77,7 +91,8 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
 
         libraryViewModel.getFabMargin().observe(viewLifecycleOwner) { margin ->
             binding.browser.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = margin
+                // No extra gap: the page gets the whole height above the player
+                bottomMargin = miniPlayerPadding(margin)
             }
         }
         loadGlassBackground(binding.glassBackground)
@@ -117,7 +132,73 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
         }
         binding.searchButton.setOnClickListener { askSearch() }
         binding.btnRefresh.setOnClickListener { binding.webView.reload() }
+        binding.btnReader.setOnClickListener { ReaderMode.open(binding.webView) }
+        setupRail()
         binding.btnDownload.setOnClickListener { binding.webView.url?.let(::downloadVideo) }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupRail() {
+        val prefs = requireContext().getSharedPreferences(RAIL_PREFS, Context.MODE_PRIVATE)
+        dockRail(prefs.getBoolean(KEY_RAIL_RIGHT, false))
+        binding.railActions.isVisible = !prefs.getBoolean(KEY_RAIL_FOLDED, false)
+        binding.btnPlayer.setOnClickListener { (activity as? MainActivity)?.restoreMiniPlayer() }
+        binding.railHandle.setOnClickListener {
+            val fold = binding.railActions.isVisible
+            binding.railActions.isVisible = !fold
+            prefs.edit().putBoolean(KEY_RAIL_FOLDED, fold).apply()
+        }
+        val slop = ViewConfiguration.get(requireContext()).scaledTouchSlop
+        var downX = 0f
+        var dragging = false
+        binding.railHandle.setOnTouchListener { handle, event ->
+            val rail = binding.viewerCapsule
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    dragging = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX
+                    if (dragging || kotlin.math.abs(dx) > slop) {
+                        dragging = true
+                        rail.translationX = dx
+                    }
+                }
+                MotionEvent.ACTION_UP -> if (dragging) {
+                    val center = rail.x + rail.width / 2f
+                    val right = center > binding.browser.width / 2f
+                    val from = rail.x
+                    rail.translationX = 0f
+                    dockRail(right)
+                    prefs.edit().putBoolean(KEY_RAIL_RIGHT, right).apply()
+                    rail.post {
+                        rail.translationX = from - rail.left
+                        rail.animate().translationX(0f).setDuration(220L).start()
+                    }
+                } else {
+                    handle.performClick()
+                }
+                MotionEvent.ACTION_CANCEL -> rail.translationX = 0f
+            }
+            true
+        }
+        PreferenceUtil.registerOnSharedPreferenceChangedListener(dismissListener)
+        updatePlayerButton()
+    }
+
+    /** Uses absolute sides so that the choice survives a change between Arabic and English. */
+    private fun dockRail(right: Boolean) {
+        binding.viewerCapsule.updateLayoutParams<FrameLayout.LayoutParams> {
+            gravity = Gravity.BOTTOM or if (right) Gravity.RIGHT else Gravity.LEFT
+        }
+    }
+
+    private fun updatePlayerButton() {
+        _binding?.btnPlayer?.isVisible = PreferenceUtil.miniPlayerDismissed &&
+            MusicPlayerRemote.playingQueue.isNotEmpty()
+        // While a page is open the rail replaces the floating chip
+        (activity as? MainActivity)?.restoreChipSuppressed = _binding?.browser?.isVisible == true
     }
 
     private fun askSearch() {
@@ -175,9 +256,12 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
     }
 
     private fun showBrowser(show: Boolean) {
-        binding.browser.isVisible = show
-        binding.launcher.isVisible = !show
+        binding.browser.fadeToggle(show, 220L)
+        binding.launcher.fadeToggle(!show, 180L)
         (activity as? MainActivity)?.setBottomNavVisibility(!show)
+        (activity as? MainActivity)?.restoreChipSuppressed = show
+        binding.btnPlayer.isVisible = PreferenceUtil.miniPlayerDismissed &&
+            MusicPlayerRemote.playingQueue.isNotEmpty()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -374,6 +458,8 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
     }
 
     override fun onDestroyView() {
+        PreferenceUtil.unregisterOnSharedPreferenceChangedListener(dismissListener)
+        (activity as? MainActivity)?.restoreChipSuppressed = false
         exitFullscreen()
         webState = Bundle().also { binding.webView.saveState(it) }
         (binding.webView.parent as ViewGroup).removeView(binding.webView)
@@ -384,6 +470,9 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
 
     companion object {
         private const val KEY_WEB_STATE = "web_state"
+        private const val RAIL_PREFS = "retro_plus_web_rail"
+        private const val KEY_RAIL_RIGHT = "right"
+        private const val KEY_RAIL_FOLDED = "folded"
         private const val KEY_SITE = "web_site"
     }
 }

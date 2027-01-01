@@ -14,6 +14,10 @@
  */
 package code.name.monkey.retromusic.fragments.songs
 
+import com.google.android.material.radiobutton.MaterialRadioButton
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import android.widget.RadioGroup
+import android.view.View
 import android.os.Bundle
 import android.view.*
 import androidx.annotation.LayoutRes
@@ -84,6 +88,58 @@ class SongsFragment : AbsRecyclerViewCustomGridSizeFragment<SongAdapter, GridLay
         return GridLayoutManager(requireActivity(), getGridSize())
     }
 
+    override fun itemLayoutRes(): Int =
+        if (getGridSize() == 1 && cozy) R.layout.item_song_cozy else super.itemLayoutRes()
+
+    private var cozy: Boolean
+        get() = requireContext()
+            .getSharedPreferences("retro_plus_layouts", android.content.Context.MODE_PRIVATE)
+            .getBoolean("songs_cozy", false)
+        set(value) = requireContext()
+            .getSharedPreferences("retro_plus_layouts", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("songs_cozy", value).apply()
+
+    private fun chooseViewMode() {
+        val labels = arrayOf(
+            getString(R.string.layout_compact_list),
+            getString(R.string.layout_cozy_cards),
+            getString(R.string.layout_two_grid),
+            getString(R.string.grid_size_3)
+        )
+        val current = when {
+            getGridSize() > 2 -> 3
+            getGridSize() > 1 -> 2
+            cozy -> 1
+            else -> 0
+        }
+        // A sheet from the bottom, closed by dragging it down
+        val sheet = BottomSheetDialog(requireContext())
+        val group = RadioGroup(sheet.context).apply {
+            val space = (20 * resources.displayMetrics.density).toInt()
+            setPadding(space, space, space, space)
+        }
+        labels.forEachIndexed { which, label ->
+            val option = MaterialRadioButton(sheet.context).apply {
+                id = View.generateViewId()
+                text = label
+                textSize = 17f
+                minHeight = (52 * resources.displayMetrics.density).toInt()
+                isChecked = which == current
+            }
+            option.setOnClickListener {
+                cozy = which == 1
+                if (which >= 2) saveLayoutRes(R.layout.item_grid)
+                setAndSaveGridSize(if (which >= 2) which else 1)
+                // List and cards share a column count, so the rows must be rebuilt
+                invalidateAdapter()
+                sheet.dismiss()
+            }
+            group.addView(option, RadioGroup.LayoutParams(-1, -2))
+        }
+        sheet.setContentView(group)
+        sheet.show()
+    }
+
     override fun createAdapter(): SongAdapter {
         val dataSet = if (adapter == null) mutableListOf() else adapter!!.dataSet
         return SongAdapter(
@@ -138,6 +194,10 @@ class SongsFragment : AbsRecyclerViewCustomGridSizeFragment<SongAdapter, GridLay
 
     override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
         super.onCreateMenu(menu, inflater)
+        // Shown as its own button, so it does not depend on the overflow menu
+        menu.add(0, VIEW_MODE_ITEM, 0, R.string.layout_choose)
+            .setIcon(R.drawable.ic_dashboard)
+            .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
         val gridSizeItem: MenuItem = menu.findItem(R.id.action_grid_size)
         if (RetroUtil.isLandscape) {
             gridSizeItem.setTitle(R.string.action_grid_size_land)
@@ -274,6 +334,10 @@ class SongsFragment : AbsRecyclerViewCustomGridSizeFragment<SongAdapter, GridLay
     }
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == VIEW_MODE_ITEM) {
+            chooseViewMode()
+            return true
+        }
         if (handleGridSizeMenuItem(item)) {
             return true
         }
@@ -357,6 +421,7 @@ class SongsFragment : AbsRecyclerViewCustomGridSizeFragment<SongAdapter, GridLay
     }
 
     companion object {
+        private const val VIEW_MODE_ITEM = 0x5245
         @JvmField
         var TAG: String = SongsFragment::class.java.simpleName
 

@@ -547,6 +547,28 @@
     <string name="video_fullscreen">Fullscreen</string>
     <string name="video_picture_in_picture">Picture-in-picture</string>
     <string name="video_playback_speed">Playback speed</string>
+    <string name="video_move">Move</string>
+    <string name="video_audio_only">Play audio only</string>
+    <string name="video_delete_confirmation">Delete “%1$s” from this device?</string>
+    <string name="video_delete_failed">Could not delete this video.</string>
+    <string name="video_context_menu_title">Video actions</string>
+    <string name="video_move_reorder">Move / Reorder</string>
+    <string name="video_remove_from_list">Remove from list</string>
+    <string name="video_download_offline">Download for offline viewing</string>
+    <string name="video_download_already_local">This video is already saved on this device.</string>
+    <string name="video_audio_only_short">Audio</string>
+    <string name="video_captions_enabled">Captions enabled</string>
+    <string name="video_captions_disabled">Captions disabled</string>
+    <string name="video_seek_backward">Seek backward 5 seconds</string>
+    <string name="video_seek_forward">Seek forward 15 seconds</string>
+    <string name="video_swipe_cue">↑ Swipe up for next video</string>
+    <string name="video_progress">Video progress</string>
+    <string name="video_settings_quality">Settings / Quality</string>
+    <string name="video_position_counter">%1$d / %2$d</string>
+    <string name="video_time_position">%1$s / %2$s</string>
+    <string name="video_remove_undo">Removed from list</string>
+    <string name="video_undo">Undo</string>
+    <string name="video_move_mode_enabled">Drag the handle to reorder videos</string>
     <string name="back">Back</string>
     <string name="download_from_link">Download from link</string>
     <string name="download_media_type">Download as</string>
@@ -657,4 +679,56 @@
     <string name="jump_rope">Jump rope (camera)</string>
     <string name="jump_hint">Stand back until your body is in view</string>
     <string name="jump_need_camera">Camera permission is needed to count jumps</string>
+    <string name="terminal_output_cleared">Output cleared · command history kept</string>
+    <string name="terminal_rerun">Re-run</string>
+    <string name="terminal_status_running">RUNNING</string>
+    <string name="terminal_status_ok">EXIT %1$d</string>
+    <string name="terminal_status_failed">FAILED</string>
+    <string name="terminal_status_stopped">STOPPED</string>
+    <string name="terminal_status_ready">READY</string>
+    <string name="metric_cpu">CPU %1$s</string>
+    <string name="metric_ram">RAM %1$s</string>
+    <string name="metric_net">NET %1$s</string>
+    <string name="download_open_error">Cannot open file on this device</string>
+    <string name="download_count_chip">%1$s (%2$d)</string>
+    <string name="download_summary_detailed">Active: %1$d · Paused: %2$d · Done: %3$d · Failed: %4$d</string>
+    <string name="download_remaining">Left %1$s</string>
+    <string name="video_counter">%1$d / %2$d</string>
+    <string name="video_bookmarks">Bookmarks and notes</string>
+    <string name="video_bookmark_add">Add at %1$s</string>
+    <string name="video_bookmarks_empty">No bookmarks yet</string>
+    <string name="video_bookmark_note">Note (optional)</string>
+    <string name="video_bookmark_go">Go to</string>
+    <string name="video_swipe_direction">Swipe to change video</string>
+    <string name="reader_mode">Reader mode</string>
+    <string name="reader_mode_empty">No readable text on this page</string>
+    <string name="run_log_weekly">This week: %1$d steps (last: %2$d, %3$s)\nRuns: %4$d (last: %5$d)  •  %6$.1f km (last: %7$.1f)</string>
+    <string name="run_poster">Achievement poster</string>
+    <string name="run_share_plain">Photo and numbers</string>
+    <string name="run_poster_time">Time %1$s  •  %2$d steps</string>
+    <string name="run_poster_pace">Pace %1$s / km</string>
+    <string name="run_poster_km">KILOMETRES</string>
+    <string name="run_poster_failed">Could not make the poster</string>
+    <string name="video_player_settings">Video player</string>
+    <string name="video_canvas_mode">Video size</string>
+    <string-array name="video_canvas_titles">
+        <item>Original</item>
+        <item>Zoom and crop</item>
+        <item>Stretch</item>
+    </string-array>
+    <string-array name="video_swipe_titles">
+        <item>Up and down (portrait)</item>
+        <item>Left and right</item>
+        <item>Off</item>
+    </string-array>
+    <string-array name="video_canvas_values" translatable="false">
+        <item>fit</item>
+        <item>zoom</item>
+        <item>fill</item>
+    </string-array>
+    <string-array name="video_swipe_values" translatable="false">
+        <item>vertical</item>
+        <item>horizontal</item>
+        <item>off</item>
+    </string-array>
 </resources>

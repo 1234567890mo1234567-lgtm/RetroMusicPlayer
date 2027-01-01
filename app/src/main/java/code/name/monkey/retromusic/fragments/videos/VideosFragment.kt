@@ -14,9 +14,15 @@
  */
 package code.name.monkey.retromusic.fragments.videos
 
+import code.name.monkey.retromusic.extensions.loadGlassBackground
+import code.name.monkey.retromusic.extensions.listBottomPadding
+import code.name.monkey.retromusic.adapter.video.VideoLayoutMode
+import androidx.core.view.updatePadding
+import android.content.Context
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.text.format.Formatter
@@ -25,15 +31,14 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import code.name.monkey.retromusic.extensions.loadGlassBackground
-import code.name.monkey.retromusic.extensions.setDrifting
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.RecyclerView
 import code.name.monkey.retromusic.activities.DownloadActivity
 import code.name.monkey.retromusic.activities.DownloadQueueActivity
 import code.name.monkey.retromusic.activities.DownloadSearchActivity
@@ -50,6 +55,7 @@ import code.name.monkey.retromusic.extensions.showToast
 import code.name.monkey.retromusic.fragments.base.AbsMainActivityFragment
 import code.name.monkey.retromusic.interfaces.IScrollHelper
 import code.name.monkey.retromusic.model.Video
+import com.google.android.material.snackbar.Snackbar
 import org.koin.androidx.viewmodel.ext.android.viewModel
 
 class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrollHelper {
@@ -59,6 +65,7 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
 
     private val videosViewModel: VideosViewModel by viewModel()
     private lateinit var videoAdapter: VideoAdapter
+    private lateinit var videoItemTouchHelper: ItemTouchHelper
 
     private val videoPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -73,11 +80,13 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentVideosBinding.bind(view)
-
+        loadGlassBackground(binding.glassBackground)
 
         mainActivity.setSupportActionBar(binding.appBarLayout.toolbar)
         binding.appBarLayout.title = getString(R.string.videos)
-        binding.appBarLayout.toolbar.setBackgroundResource(R.drawable.bg_glass_card)
+        binding.appBarLayout.toolbar.setBackgroundColor(
+            ContextCompat.getColor(requireContext(), R.color.video_screen_background)
+        )
         binding.appBarLayout.toolbar.setNavigationOnClickListener {
             findNavController().navigate(R.id.action_search, null, navOptions)
         }
@@ -85,46 +94,118 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
         videoAdapter = VideoAdapter(
             onVideoClick = { video -> onVideoSelected(video) },
             onShareClick = { video -> shareVideo(video) },
-            onDetailsClick = { video -> showVideoDetails(video) }
+            onDetailsClick = { video -> showVideoDetails(video) },
+            onRemoveClick = ::removeVideoFromList,
+            onFavoriteClick = { video -> videosViewModel.toggleFavorite(video.id) },
+            onDownloadClick = { showToast(getString(R.string.video_download_already_local)) },
+            onAudioOnlyClick = { video -> onVideoSelected(video, audioOnly = true) },
+            onMoveClick = { holder ->
+                showToast(getString(R.string.video_move_mode_enabled))
+                videoItemTouchHelper.startDrag(holder)
+            },
+            onOrderChanged = videosViewModel::saveVideoOrder
         )
 
+        videoItemTouchHelper = ItemTouchHelper(
+            object : ItemTouchHelper.SimpleCallback(
+                ItemTouchHelper.UP or ItemTouchHelper.DOWN or
+                    ItemTouchHelper.LEFT or ItemTouchHelper.RIGHT,
+                0
+            ) {
+                override fun isLongPressDragEnabled(): Boolean = false
+
+                override fun onMove(
+                    recyclerView: RecyclerView,
+                    viewHolder: RecyclerView.ViewHolder,
+                    target: RecyclerView.ViewHolder
+                ): Boolean {
+                    val fromPosition = viewHolder.bindingAdapterPosition
+                    val toPosition = target.bindingAdapterPosition
+                    if (fromPosition == RecyclerView.NO_POSITION ||
+                        toPosition == RecyclerView.NO_POSITION
+                    ) return false
+                    videoAdapter.moveItem(fromPosition, toPosition)
+                    return true
+                }
+
+                override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
+            }
+        )
+
+        videoAdapter.layoutMode = savedLayoutMode()
+        libraryViewModel.getFabMargin().observe(viewLifecycleOwner) {
+            binding.recyclerView.updatePadding(bottom = listBottomPadding(it))
+        }
+
         binding.recyclerView.apply {
-            val columns = (resources.configuration.screenWidthDp / 180).coerceAtLeast(2)
-            layoutManager = GridLayoutManager(requireContext(), columns)
+            layoutManager = GridLayoutManager(requireContext(), gridColumnCount())
             adapter = videoAdapter
         }
+        videoItemTouchHelper.attachToRecyclerView(binding.recyclerView)
 
         binding.grantPermissionButton.setOnClickListener {
             videoPermissionLauncher.launch(requiredVideoPermission())
         }
 
         videosViewModel.videos.observe(viewLifecycleOwner) { videos ->
-            videoAdapter.submitList(videos)
+            videoAdapter.submitVideos(videos)
             updateEmptyAndPermissionState(videos)
         }
+        videosViewModel.favoriteVideoIds.observe(viewLifecycleOwner) {
+            videoAdapter.setFavoriteVideoIds(it)
+        }
 
-        updateGlassBackground()
-        view.findViewById<ImageView>(R.id.glassBackground)?.setDrifting(true)
         checkForMargins()
         refreshIfPermitted()
     }
 
-    private fun updateGlassBackground() {
-        view?.findViewById<ImageView>(R.id.glassBackground)?.let(::loadGlassBackground)
-    }
-
     override fun onServiceConnected() {
-        updateGlassBackground()
+        super.onServiceConnected()
+        _binding?.let { loadGlassBackground(it.glassBackground) }
     }
 
     override fun onPlayingMetaChanged() {
-        updateGlassBackground()
+        super.onPlayingMetaChanged()
+        _binding?.let { loadGlassBackground(it.glassBackground) }
     }
 
     override fun onResume() {
         super.onResume()
         checkForMargins()
         refreshIfPermitted()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        (binding.recyclerView.layoutManager as? GridLayoutManager)?.spanCount =
+            gridColumnCount()
+    }
+
+    private fun gridColumnCount(): Int =
+        videoAdapter.layoutMode.columns(resources.configuration.screenWidthDp)
+
+    private val layoutPreferences
+        get() = requireContext().getSharedPreferences("retro_plus_layouts", Context.MODE_PRIVATE)
+
+    private fun savedLayoutMode(): VideoLayoutMode =
+        VideoLayoutMode.values().firstOrNull {
+            it.name == layoutPreferences.getString(KEY_VIDEO_LAYOUT, null)
+        } ?: VideoLayoutMode.SPACIOUS
+
+    private fun chooseLayout() {
+        val modes = VideoLayoutMode.values()
+        materialDialog(R.string.layout_choose)
+            .setSingleChoiceItems(
+                modes.map { getString(it.titleRes) }.toTypedArray(),
+                videoAdapter.layoutMode.ordinal
+            ) { dialog, which ->
+                layoutPreferences.edit().putString(KEY_VIDEO_LAYOUT, modes[which].name).apply()
+                videoAdapter.layoutMode = modes[which]
+                (binding.recyclerView.layoutManager as? GridLayoutManager)?.spanCount =
+                    gridColumnCount()
+                dialog.dismiss()
+            }
+            .show()
     }
 
     private fun requiredVideoPermission(): String {
@@ -147,7 +228,7 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
             binding.permissionContainer.isVisible = false
             videosViewModel.loadVideos()
         } else {
-            videoAdapter.submitList(emptyList())
+            videoAdapter.submitVideos(emptyList())
             binding.empty.isVisible = false
             binding.permissionContainer.isVisible = true
         }
@@ -159,15 +240,26 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
         binding.empty.isVisible = granted && videos.isEmpty()
     }
 
-    private fun onVideoSelected(video: Video) {
+    private fun onVideoSelected(video: Video, audioOnly: Boolean = false) {
         startActivity(
             Intent(requireContext(), VideoPlayerActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 putExtra(VideoPlayerActivity.EXTRA_VIDEO_URI, video.contentUri)
                 putExtra(VideoPlayerActivity.EXTRA_VIDEO_TITLE, video.title)
                 putExtra(VideoPlayerActivity.EXTRA_VIDEO_WIDTH, video.width)
                 putExtra(VideoPlayerActivity.EXTRA_VIDEO_HEIGHT, video.height)
+                putExtra(VideoPlayerActivity.EXTRA_AUDIO_ONLY, audioOnly)
             }
         )
+    }
+
+    private fun removeVideoFromList(video: Video) {
+        videosViewModel.removeFromActiveList(video.id)
+        Snackbar.make(binding.recyclerView, R.string.video_remove_undo, Snackbar.LENGTH_LONG)
+            .setAction(R.string.video_undo) {
+                videosViewModel.restoreToActiveList(video.id)
+            }
+            .show()
     }
 
     private fun shareVideo(video: Video) {
@@ -226,6 +318,7 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
 
     override fun onPrepareMenu(menu: Menu) {
         super.onPrepareMenu(menu)
+        menu.findItem(R.id.action_done_reordering)?.isVisible = videoAdapter.isMoveMode
         val sort = videosViewModel.sortOrder.value ?: VideoSortOrder.DATE_DESC
         when (sort) {
             VideoSortOrder.DATE_DESC -> menu.findItem(R.id.action_video_sort_date)?.isChecked = true
@@ -241,8 +334,16 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.action_video_layout -> {
+                chooseLayout()
+                true
+            }
             R.id.action_video_refresh -> {
                 refreshIfPermitted()
+                true
+            }
+            R.id.action_done_reordering -> {
+                videoAdapter.setMoveMode(false)
                 true
             }
             R.id.action_download_link -> {
@@ -293,5 +394,9 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
+    }
+
+    companion object {
+        private const val KEY_VIDEO_LAYOUT = "video_layout"
     }
 }
