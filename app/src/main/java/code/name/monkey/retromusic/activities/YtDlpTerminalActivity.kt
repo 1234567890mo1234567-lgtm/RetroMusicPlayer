@@ -158,6 +158,12 @@ class YtDlpTerminalActivity : AppCompatActivity() {
             return
         }
 
+                // yt-dlp cannot read private Telegram channels, which need a signed-in account.
+        if (commandArgs.any { TelegramLink.parse(it)?.isPrivate == true }) {
+            binding.status.setText(R.string.telegram_private_unsupported)
+            setStatusBadge(getString(R.string.terminal_status_failed), "#FF5C6C")
+            return
+        }
         TerminalOutput.remember(this, typed)
         output.clear()
         binding.output.text = ""
