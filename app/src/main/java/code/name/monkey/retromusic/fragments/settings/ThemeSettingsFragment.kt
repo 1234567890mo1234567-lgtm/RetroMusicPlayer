@@ -162,6 +162,16 @@ class ThemeSettingsFragment : AbsSettingsFragment() {
             }
         }
 
+        listOf("pref_player_canvas_mode", "pref_tiktok_swipe_axis").forEach { key ->
+            findPreference<Preference>(key)?.let { preference ->
+                setSummary(preference)
+                preference.setOnPreferenceChangeListener { changed, value ->
+                    setSummary(changed, value)
+                    true
+                }
+            }
+        }
+
         findPreference<Preference>("app_icon")?.setOnPreferenceClickListener {
             showAppIconDialog()
             true

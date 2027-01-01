@@ -34,6 +34,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import androidx.preference.PreferenceManager
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
@@ -128,6 +129,7 @@ class VideoPlayerActivity : AppCompatActivity() {
             }
         )
         setupGestures()
+        binding.playerView.resizeMode = canvasMode()
 
         if (uri == null) {
             finish()
@@ -661,20 +663,21 @@ class VideoPlayerActivity : AppCompatActivity() {
         VideoBookmarks.show(this, uri, position) { player?.seekTo(it) }
     }
 
-    private fun swipeMode() = getSharedPreferences(PLAYER_PREFS, Context.MODE_PRIVATE)
-        .getInt(KEY_SWIPE_MODE, SWIPE_VERTICAL)
+    private fun playerPrefs() = PreferenceManager.getDefaultSharedPreferences(this)
+
+    private fun swipeMode() =
+        SWIPE_VALUES.indexOf(playerPrefs().getString(KEY_SWIPE_AXIS, null)).coerceAtLeast(0)
+
+    private fun canvasMode() =
+        CANVAS_MODES[CANVAS_VALUES.indexOf(playerPrefs().getString(KEY_CANVAS_MODE, null))
+            .coerceAtLeast(0)]
 
     private fun showSwipeDialog() {
-        val labels = arrayOf(
-            getString(R.string.video_swipe_vertical),
-            getString(R.string.video_swipe_horizontal),
-            getString(R.string.video_swipe_off)
-        )
+        val labels = resources.getStringArray(R.array.video_swipe_titles)
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.video_swipe_direction)
             .setSingleChoiceItems(labels, swipeMode()) { dialog, which ->
-                getSharedPreferences(PLAYER_PREFS, Context.MODE_PRIVATE)
-                    .edit().putInt(KEY_SWIPE_MODE, which).apply()
+                playerPrefs().edit().putString(KEY_SWIPE_AXIS, SWIPE_VALUES[which]).apply()
                 updateSwipeCue()
                 dialog.dismiss()
             }
@@ -682,16 +685,12 @@ class VideoPlayerActivity : AppCompatActivity() {
     }
 
     private fun showResizeDialog() {
-        val labels = arrayOf("الأصلي", "تكبير وقص", "ملء بالمط")
-        val modes = intArrayOf(
-            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,
-            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
-            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
-        )
-        val selected = modes.indexOf(binding.playerView.resizeMode).coerceAtLeast(0)
+        val labels = resources.getStringArray(R.array.video_canvas_titles)
+        val selected = CANVAS_MODES.indexOf(binding.playerView.resizeMode).coerceAtLeast(0)
         MaterialAlertDialogBuilder(this)
             .setSingleChoiceItems(labels, selected) { dialog, which ->
-                binding.playerView.resizeMode = modes[which]
+                binding.playerView.resizeMode = CANVAS_MODES[which]
+                playerPrefs().edit().putString(KEY_CANVAS_MODE, CANVAS_VALUES[which]).apply()
                 dialog.dismiss()
             }
             .show()
@@ -943,10 +942,17 @@ class VideoPlayerActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val PLAYER_PREFS = "video_player"
-        private const val KEY_SWIPE_MODE = "swipe_mode"
+        private const val KEY_SWIPE_AXIS = "pref_tiktok_swipe_axis"
+        private const val KEY_CANVAS_MODE = "pref_player_canvas_mode"
         private const val SWIPE_VERTICAL = 0
         private const val SWIPE_HORIZONTAL = 1
+        private val SWIPE_VALUES = listOf("vertical", "horizontal", "off")
+        private val CANVAS_VALUES = listOf("fit", "zoom", "fill")
+        private val CANVAS_MODES = intArrayOf(
+            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+            androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
+        )
         const val EXTRA_VIDEO_URI = "extra_video_uri"
         const val EXTRA_VIDEO_TITLE = "extra_video_title"
         const val EXTRA_VIDEO_WIDTH = "extra_video_width"

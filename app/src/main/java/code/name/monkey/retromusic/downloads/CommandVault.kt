@@ -1,6 +1,9 @@
 package code.name.monkey.retromusic.downloads
 
 import android.content.Context
+import android.content.Intent
+import android.view.View
+import android.widget.Toast
 import android.widget.EditText
 import android.widget.LinearLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -19,13 +22,19 @@ object CommandVault {
     private fun prefs(context: Context) =
         context.getSharedPreferences("command_vault", Context.MODE_PRIVATE)
 
-    private fun load(context: Context): List<Saved> = runCatching {
-        val array = JSONArray(prefs(context).getString("items", "[]"))
-        (0 until array.length()).map {
+    private val PLACEHOLDER = Regex("""\{([\p{L}\p{N}_ ]+)\}""")
+
+    private fun load(context: Context): List<Saved> =
+        runCatching { parse(prefs(context).getString("items", "[]").orEmpty()) }
+            .getOrDefault(emptyList())
+
+    private fun parse(json: String): List<Saved> {
+        val array = JSONArray(json)
+        return (0 until array.length()).map {
             val o = array.getJSONObject(it)
             Saved(o.getString("n"), o.getString("c"), o.getString("v"), o.getBoolean("p"))
         }
-    }.getOrDefault(emptyList())
+    }
 
     private fun store(context: Context, items: List<Saved>) {
         val array = JSONArray()
@@ -49,6 +58,8 @@ object CommandVault {
         val dialog = MaterialAlertDialogBuilder(context)
             .setTitle("الأوامر المحفوظة")
             .setPositiveButton("إضافة") { _, _ -> add(context, current, onPick) }
+            .setNeutralButton("تصدير") { _, _ -> export(context) }
+            .setNegativeButton("استيراد") { _, _ -> import(context, onPick) }
         if (items.isEmpty()) {
             dialog.setMessage("مفيش أوامر محفوظة لسه")
         } else {
@@ -63,7 +74,7 @@ object CommandVault {
             .setTitle(item.name)
             .setItems(arrayOf("استخدام", pin, "مسح")) { _, choice ->
                 if (choice == 0) {
-                    onPick(item.command)
+                    fill(context, item.command, onPick)
                 } else {
                     val all = load(context).toMutableList()
                     val index = all.indexOf(item)
@@ -76,6 +87,70 @@ object CommandVault {
                 }
             }
             .show()
+    }
+
+    /** Words in braces, such as {url}, are asked for before the command is used. */
+    private fun fill(context: Context, command: String, onPick: (String) -> Unit) {
+        val names = PLACEHOLDER.findAll(command).map { it.groupValues[1] }.distinct().toList()
+        if (names.isEmpty()) return onPick(command)
+        val fields = names.map { EditText(context).apply { hint = it } }
+        MaterialAlertDialogBuilder(context)
+            .setTitle("أكمل الأمر")
+            .setView(column(context, fields))
+            .setPositiveButton("استخدام") { _, _ ->
+                onPick(
+                    PLACEHOLDER.replace(command) {
+                        fields[names.indexOf(it.groupValues[1])].text.toString().trim()
+                    }
+                )
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** A saved command may hold a password or a cookie, so sharing asks first. */
+    private fun export(context: Context) {
+        MaterialAlertDialogBuilder(context)
+            .setTitle("تصدير الأوامر")
+            .setMessage("اتأكد إن مفيش باسورد أو كوكيز جوه أي أمر قبل ما تشاركه.")
+            .setPositiveButton("مشاركة") { _, _ ->
+                val send = Intent(Intent.ACTION_SEND)
+                    .setType("text/plain")
+                    .putExtra(Intent.EXTRA_TEXT, prefs(context).getString("items", "[]"))
+                context.startActivity(Intent.createChooser(send, null))
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun import(context: Context, onPick: (String) -> Unit) {
+        val input = EditText(context).apply {
+            hint = "الصق النص اللي صدّرته"
+            maxLines = 6
+        }
+        MaterialAlertDialogBuilder(context)
+            .setTitle("استيراد الأوامر")
+            .setView(column(context, listOf(input)))
+            .setPositiveButton("استيراد") { _, _ ->
+                val added = runCatching { parse(input.text.toString().trim()) }.getOrNull()
+                if (added == null) {
+                    Toast.makeText(context, "النص ده مش ملف أوامر", Toast.LENGTH_LONG).show()
+                } else {
+                    val old = load(context)
+                    val known = old.map { it.command }.toSet()
+                    store(context, old + added.filter { it.command !in known }.distinctBy { it.command })
+                    show(context, "", onPick)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun column(context: Context, views: List<View>) = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        val side = (24 * resources.displayMetrics.density).toInt()
+        setPadding(side, 0, side, 0)
+        views.forEach { addView(it) }
     }
 
     private fun add(context: Context, current: String, onPick: (String) -> Unit) {

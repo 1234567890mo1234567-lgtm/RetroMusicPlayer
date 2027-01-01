@@ -700,10 +700,35 @@
     <string name="video_bookmark_note">Note (optional)</string>
     <string name="video_bookmark_go">Go to</string>
     <string name="video_swipe_direction">Swipe to change video</string>
-    <string name="video_swipe_vertical">Up and down (portrait)</string>
-    <string name="video_swipe_horizontal">Left and right</string>
-    <string name="video_swipe_off">Off</string>
     <string name="reader_mode">Reader mode</string>
     <string name="reader_mode_empty">No readable text on this page</string>
     <string name="run_log_weekly">This week: %1$d steps (last: %2$d, %3$s)\nRuns: %4$d (last: %5$d)  •  %6$.1f km (last: %7$.1f)</string>
+    <string name="run_poster">Achievement poster</string>
+    <string name="run_share_plain">Photo and numbers</string>
+    <string name="run_poster_time">Time %1$s  •  %2$d steps</string>
+    <string name="run_poster_pace">Pace %1$s / km</string>
+    <string name="run_poster_km">KILOMETRES</string>
+    <string name="run_poster_failed">Could not make the poster</string>
+    <string name="video_player_settings">Video player</string>
+    <string name="video_canvas_mode">Video size</string>
+    <string-array name="video_canvas_titles">
+        <item>Original</item>
+        <item>Zoom and crop</item>
+        <item>Stretch</item>
+    </string-array>
+    <string-array name="video_swipe_titles">
+        <item>Up and down (portrait)</item>
+        <item>Left and right</item>
+        <item>Off</item>
+    </string-array>
+    <string-array name="video_canvas_values" translatable="false">
+        <item>fit</item>
+        <item>zoom</item>
+        <item>fill</item>
+    </string-array>
+    <string-array name="video_swipe_values" translatable="false">
+        <item>vertical</item>
+        <item>horizontal</item>
+        <item>off</item>
+    </string-array>
 </resources>

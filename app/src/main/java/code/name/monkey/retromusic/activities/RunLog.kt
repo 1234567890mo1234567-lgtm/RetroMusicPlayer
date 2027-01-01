@@ -27,6 +27,7 @@ import androidx.core.view.isVisible
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.ItemRunRecordBinding
 import code.name.monkey.retromusic.databinding.ViewRunLogBinding
+import code.name.monkey.retromusic.fitness.RunPoster
 import code.name.monkey.retromusic.fitness.RunRecord
 import code.name.monkey.retromusic.fitness.RunStore
 import code.name.monkey.retromusic.views.StepsChartView
@@ -318,7 +319,7 @@ class RunLog(private val activity: AppCompatActivity) : SensorEventListener {
         val dialog = MaterialAlertDialogBuilder(activity)
             .setView(android.widget.ScrollView(activity).apply { addView(content) })
             .setPositiveButton(android.R.string.ok) { _, _ -> add(updated()) }
-            .setNeutralButton(R.string.run_share) { _, _ -> share(updated()) }
+            .setNeutralButton(R.string.run_share) { _, _ -> chooseShare(updated()) }
             .setNegativeButton(R.string.action_delete) { _, _ -> confirmDelete(record) }
             .create()
         val change = com.google.android.material.button.MaterialButton(activity).apply {
@@ -341,6 +342,45 @@ class RunLog(private val activity: AppCompatActivity) : SensorEventListener {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    private fun chooseShare(record: RunRecord) {
+        val choices = arrayOf(
+            activity.getString(R.string.run_poster),
+            activity.getString(R.string.run_share_plain)
+        )
+        MaterialAlertDialogBuilder(activity)
+            .setItems(choices) { _, which -> if (which == 0) sharePoster(record) else share(record) }
+            .show()
+    }
+
+    private fun sharePoster(record: RunRecord) {
+        add(record)
+        val target = File(store.photo(record.id).parentFile, "poster.jpg")
+        val time = DateUtils.formatElapsedTime(record.durationMs / 1000)
+        val lines = mutableListOf(
+            activity.getString(R.string.run_poster_time, time, record.steps)
+        )
+        if (record.distanceKm >= 0.1) {
+            val pace = (record.durationMs / 1000 / record.distanceKm).toLong()
+            lines += activity.getString(R.string.run_poster_pace, DateUtils.formatElapsedTime(pace))
+        }
+        if (record.note.isNotBlank()) lines += record.note.replace('\n', ' ').take(60)
+        runCatching {
+            RunPoster.write(
+                target,
+                store.photo(record.id),
+                date(record),
+                String.format(Locale.getDefault(), "%.2f", record.distanceKm),
+                activity.getString(R.string.run_poster_km),
+                lines
+            )
+            val send = Intent(Intent.ACTION_SEND)
+                .setType("image/jpeg")
+                .putExtra(Intent.EXTRA_STREAM, uriFor(target))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            activity.startActivity(Intent.createChooser(send, null))
+        }.onFailure { toast(R.string.run_poster_failed) }
     }
 
     private fun share(record: RunRecord) {

@@ -53,10 +53,25 @@
     <string name="video_bookmark_note">ملاحظة (اختياري)</string>
     <string name="video_bookmark_go">روح للوقت ده</string>
     <string name="video_swipe_direction">السحب لتغيير الفيديو</string>
-    <string name="video_swipe_vertical">لفوق ولتحت (بالطول)</string>
-    <string name="video_swipe_horizontal">يمين وشمال</string>
-    <string name="video_swipe_off">مقفول</string>
     <string name="reader_mode">وضع القراءة</string>
     <string name="reader_mode_empty">مفيش نص للقراءة في الصفحة دي</string>
     <string name="run_log_weekly">الأسبوع ده: %1$d خطوة (اللي فات: %2$d، %3$s)\nالجري: %4$d (اللي فات: %5$d)  •  %6$.1f كم (اللي فات: %7$.1f)</string>
+    <string name="run_poster">بوستر الإنجاز</string>
+    <string name="run_share_plain">الصورة والأرقام</string>
+    <string name="run_poster_time">الوقت %1$s  •  %2$d خطوة</string>
+    <string name="run_poster_pace">السرعة %1$s للكيلو</string>
+    <string name="run_poster_km">كيلومتر</string>
+    <string name="run_poster_failed">معرفتش أعمل البوستر</string>
+    <string name="video_player_settings">مشغّل الفيديو</string>
+    <string name="video_canvas_mode">حجم الفيديو</string>
+    <string-array name="video_canvas_titles">
+        <item>الأصلي</item>
+        <item>تكبير وقص</item>
+        <item>ملء بالمط</item>
+    </string-array>
+    <string-array name="video_swipe_titles">
+        <item>لفوق ولتحت (بالطول)</item>
+        <item>يمين وشمال</item>
+        <item>مقفول</item>
+    </string-array>
 </resources>
