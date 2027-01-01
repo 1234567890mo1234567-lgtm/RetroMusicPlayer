@@ -217,6 +217,11 @@ abstract class AbsRecyclerViewFragment<A : RecyclerView.Adapter<*>, LM : Recycle
         return false
     }
 
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        _binding?.let { loadGlassBackground(it.glassBackground) }
+    }
+
     override fun onPlayingMetaChanged() {
         super.onPlayingMetaChanged()
         _binding?.let { loadGlassBackground(it.glassBackground) }
