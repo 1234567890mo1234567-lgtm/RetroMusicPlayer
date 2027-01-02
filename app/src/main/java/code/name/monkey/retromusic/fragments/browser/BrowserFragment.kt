@@ -10,9 +10,6 @@ import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import code.name.monkey.retromusic.extensions.miniPlayerPadding
 import code.name.monkey.retromusic.MINI_PLAYER_DISMISSED
-import android.view.ViewConfiguration
-import android.view.MotionEvent
-import android.view.Gravity
 import android.content.SharedPreferences
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -137,10 +134,9 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
         binding.btnDownload.setOnClickListener { binding.webView.url?.let(::downloadVideo) }
     }
 
-    @SuppressLint("ClickableViewAccessibility")
     private fun setupRail() {
         val prefs = requireContext().getSharedPreferences(RAIL_PREFS, Context.MODE_PRIVATE)
-        dockRail(prefs.getBoolean(KEY_RAIL_RIGHT, false))
+        binding.viewerCapsule.handle = binding.railHandle
         binding.railActions.isVisible = !prefs.getBoolean(KEY_RAIL_FOLDED, false)
         binding.btnPlayer.setOnClickListener { (activity as? MainActivity)?.restoreMiniPlayer() }
         binding.railHandle.setOnClickListener {
@@ -148,50 +144,15 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
             binding.railActions.isVisible = !fold
             prefs.edit().putBoolean(KEY_RAIL_FOLDED, fold).apply()
         }
-        val slop = ViewConfiguration.get(requireContext()).scaledTouchSlop
-        var downX = 0f
-        var dragging = false
-        binding.railHandle.setOnTouchListener { handle, event ->
-            val rail = binding.viewerCapsule
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = event.rawX
-                    dragging = false
-                }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = event.rawX - downX
-                    if (dragging || kotlin.math.abs(dx) > slop) {
-                        dragging = true
-                        rail.translationX = dx
-                    }
-                }
-                MotionEvent.ACTION_UP -> if (dragging) {
-                    val center = rail.x + rail.width / 2f
-                    val right = center > binding.browser.width / 2f
-                    val from = rail.x
-                    rail.translationX = 0f
-                    dockRail(right)
-                    prefs.edit().putBoolean(KEY_RAIL_RIGHT, right).apply()
-                    rail.post {
-                        rail.translationX = from - rail.left
-                        rail.animate().translationX(0f).setDuration(220L).start()
-                    }
-                } else {
-                    handle.performClick()
-                }
-                MotionEvent.ACTION_CANCEL -> rail.translationX = 0f
-            }
-            true
+        binding.btnQuickMenu.setOnClickListener { button ->
+            val place = IntArray(2)
+            button.getLocationInWindow(place)
+            (activity as? MainActivity)?.showQuickMenu(
+                binding.viewerCapsule.isOnRight, place[1] + button.height / 2
+            )
         }
         PreferenceUtil.registerOnSharedPreferenceChangedListener(dismissListener)
         updatePlayerButton()
-    }
-
-    /** Uses absolute sides so that the choice survives a change between Arabic and English. */
-    private fun dockRail(right: Boolean) {
-        binding.viewerCapsule.updateLayoutParams<FrameLayout.LayoutParams> {
-            gravity = Gravity.BOTTOM or if (right) Gravity.RIGHT else Gravity.LEFT
-        }
     }
 
     private fun updatePlayerButton() {
@@ -235,6 +196,9 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
             .setTitle(R.string.web_search_title)
             .show()
     }
+
+    /** The address of the page on screen, if one is open. */
+    fun pageUrl(): String? = _binding?.let { if (it.browser.isVisible) it.webView.url else null }
 
     private fun openSite(url: String) {
         // Going back to the same site keeps the page where it was left
@@ -471,7 +435,6 @@ class BrowserFragment : Fragment(R.layout.fragment_browser) {
     companion object {
         private const val KEY_WEB_STATE = "web_state"
         private const val RAIL_PREFS = "retro_plus_web_rail"
-        private const val KEY_RAIL_RIGHT = "right"
         private const val KEY_RAIL_FOLDED = "folded"
         private const val KEY_SITE = "web_site"
     }

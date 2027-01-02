@@ -17,19 +17,71 @@
         android:scaleType="centerCrop" />
 
 
-    <code.name.monkey.retromusic.views.insets.InsetsRecyclerView
-        android:id="@+id/recycler_view"
+    <FrameLayout
+        android:id="@+id/pages"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:clipToPadding="false"
-        android:layoutAnimation="@anim/layout_animation_fall_down"
-        android:paddingHorizontal="4dp"
-        android:overScrollMode="@integer/overScrollMode"
-        android:paddingBottom="@dimen/mini_player_height"
-        android:scrollbars="vertical"
-        android:transitionGroup="true"
-        app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior"
-        tools:listitem="@layout/item_video" />
+        app:layout_behavior="com.google.android.material.appbar.AppBarLayout$ScrollingViewBehavior">
+
+        <code.name.monkey.retromusic.views.insets.InsetsRecyclerView
+            android:id="@+id/recycler_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:layoutAnimation="@anim/layout_animation_fall_down"
+            android:paddingHorizontal="4dp"
+            android:overScrollMode="@integer/overScrollMode"
+            android:paddingBottom="@dimen/mini_player_height"
+            android:scrollbars="vertical"
+            tools:listitem="@layout/item_video" />
+
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/homePage"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="12dp"
+                    android:text="@string/video_home_recent"
+                    android:textAppearance="@style/TextViewSubtitle1"
+                    android:textColor="@android:color/white" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/recentList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/favoritesTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="16dp"
+                    android:paddingTop="12dp"
+                    android:text="@string/video_home_favorites"
+                    android:textAppearance="@style/TextViewSubtitle1"
+                    android:textColor="@android:color/white" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/favoritesList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+    </FrameLayout>
 
     <code.name.monkey.retromusic.views.TopAppBarLayout
         android:id="@+id/appBarLayout"
@@ -38,7 +90,37 @@
         android:layout_height="wrap_content"
         android:background="@color/video_screen_background"
         android:fitsSystemWindows="true"
-        android:theme="@style/CenteredCheckBoxTheme" />
+        android:theme="@style/CenteredCheckBoxTheme">
+
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/tabs"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:background="@android:color/transparent"
+            app:tabIndicatorColor="@color/ios_accent_cyan"
+            app:tabSelectedTextColor="@color/ios_accent_cyan"
+            app:tabTextColor="#B3FFFFFF" />
+    </code.name.monkey.retromusic.views.TopAppBarLayout>
+
+    <!-- Slides down over the top bar, so the grid below never moves -->
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/selectionBar"
+        android:layout_width="match_parent"
+        android:layout_height="?attr/actionBarSize"
+        android:background="@color/video_context_surface"
+        android:elevation="12dp"
+        android:visibility="invisible"
+        app:navigationIcon="@drawable/ic_close"
+        app:titleTextColor="@android:color/white" />
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/shuffleButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_margin="16dp"
+        android:contentDescription="@string/action_shuffle_all"
+        app:srcCompat="@drawable/ic_shuffle" />
 
     <LinearLayout
         android:id="@android:id/empty"
