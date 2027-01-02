@@ -4,7 +4,7 @@
     <color name="chip_stroke">#2BFFFFFF</color>
     <color name="chip_text">#FFF2F5FA</color>
     <color name="chip_text_active">#FF06131C</color>
-    <color name="mini_fill">#DC121622</color>
+    <color name="mini_fill">#F5121622</color>
     <color name="mini_stroke">#33FFFFFF</color>
     <color name="card_fill">#14FFFFFF</color>
     <color name="wave">#FF3DDCFF</color>

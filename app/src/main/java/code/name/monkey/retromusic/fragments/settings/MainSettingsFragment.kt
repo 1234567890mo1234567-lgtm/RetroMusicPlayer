@@ -18,18 +18,21 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.view.isGone
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import code.name.monkey.appthemehelper.ThemeStore
 import code.name.monkey.retromusic.R
 import code.name.monkey.retromusic.databinding.FragmentMainSettingsBinding
-import code.name.monkey.retromusic.extensions.drawAboveSystemBarsWithPadding
+import code.name.monkey.retromusic.extensions.listBottomPadding
+import code.name.monkey.retromusic.fragments.LibraryViewModel
+import org.koin.androidx.viewmodel.ext.android.activityViewModel
 
 class MainSettingsFragment : Fragment(), View.OnClickListener {
 
     private var _binding: FragmentMainSettingsBinding? = null
     private val binding get() = _binding!!
+    private val libraryViewModel: LibraryViewModel by activityViewModel()
 
 
     override fun onClick(view: View) {
@@ -69,7 +72,10 @@ class MainSettingsFragment : Fragment(), View.OnClickListener {
         binding.aboutSettings.setOnClickListener(this)
         binding.backupRestoreSettings.setOnClickListener(this)
 
-        binding.container.drawAboveSystemBarsWithPadding()
+        // Keeps the last card clear of the mini player
+        libraryViewModel.getFabMargin().observe(viewLifecycleOwner) {
+            binding.container.updatePadding(bottom = listBottomPadding(it))
+        }
     }
 
     override fun onDestroyView() {
