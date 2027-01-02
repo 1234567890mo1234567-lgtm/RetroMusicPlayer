@@ -6,7 +6,6 @@
  */
 package code.name.monkey.retromusic.views
 
-import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
@@ -44,6 +43,14 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
     var onSelect: (Int) -> Unit = {}
     var onOpenChanged: (Boolean) -> Unit = {}
 
+    /** The small button beside the handle, for everything that is not on the arc. */
+    var onMore: () -> Unit = {}
+
+    // Set while the menu is opened from another floating control instead of the handle
+    private var anchor: Pair<Boolean, Float>? = null
+
+    private val menuOnRight: Boolean get() = anchor?.first ?: onRightEdge
+
     /** Views that are blurred while the drawer is open (Android 12 and newer). */
     var backdrop: () -> List<View> = { emptyList() }
 
@@ -64,9 +71,10 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
     private val rest = Runnable { handle.animate().alpha(IDLE_ALPHA).setDuration(400L).start() }
 
     init {
-        onRightEdge = prefs.getBoolean(KEY_RIGHT, false)
+        onRightEdge = prefs.getBoolean(KEY_RIGHT, true)
         position = prefs.getFloat(KEY_POSITION, 0.5f)
 
+        scrim.setBackgroundColor(Color.parseColor("#A6000000"))
         scrim.visibility = GONE
         scrim.setOnClickListener { close() }
         scrim.contentDescription = context.getString(R.string.nav_close)
@@ -191,65 +199,98 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
 
     private var entries: List<Entry> = emptyList()
     private var selected: Int? = null
-    private val animators = mutableListOf<ValueAnimator>()
 
     fun setEntries(entries: List<Entry>, selected: Int?) {
         this.entries = entries
         this.selected = selected
     }
 
-    /** Round buttons on a half circle around the handle. */
+    /** Opens beside another control: [right] picks the edge and [windowY] the height. */
+    fun openAt(right: Boolean, windowY: Int) {
+        val place = IntArray(2)
+        getLocationInWindow(place)
+        anchor = right to (windowY - place[1]).toFloat()
+        open()
+    }
+
+    /** A tight arc of round buttons on a frosted half disc against the edge. */
     fun open() {
         if (isOpen || entries.isEmpty()) return
         isOpen = true
         removeCallbacks(rest)
         stopAnimations()
         arc.removeAllViews()
+        arc.animate().cancel()
+        arc.alpha = 1f
         val cell = dp(CELL)
-        // Grow the circle when there are many buttons, so that they never overlap
-        val gap = Math.PI / (entries.size - 1).coerceAtLeast(1)
-        val wanted = ((cell + dp(6)) / (2 * sin(gap / 2))).toFloat()
-        val radius = wanted.coerceAtLeast(dp(112).toFloat())
-            .coerceAtMost(minOf(width - cell, height / 2 - cell).toFloat())
-        val originY = handle.y + handle.height / 2f
-        val lowest = radius + cell / 2f
-        val centerY = originY.coerceIn(lowest, (height - lowest).coerceAtLeast(lowest))
+        val radius = dp(ARC_RADIUS).toFloat()
+        val disc = radius + cell / 2f + dp(12)
+        val originY = anchor?.second ?: (handle.y + handle.height / 2f)
+        val centerY = originY.coerceIn(disc, (height - disc).coerceAtLeast(disc))
+        val right = menuOnRight
+        val edge = if (right) width.toFloat() else 0f
+
+        val backdropDisc = View(context)
+        backdropDisc.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor("#D9121A2B"))
+            setStroke(dp(1), Color.parseColor("#40FFFFFF"))
+        }
+        arc.addView(backdropDisc, LayoutParams((disc * 2).toInt(), (disc * 2).toInt()))
+        backdropDisc.x = edge - disc
+        backdropDisc.y = centerY - disc
+        backdropDisc.scaleX = 0.4f
+        backdropDisc.scaleY = 0.4f
+        backdropDisc.alpha = 0f
+        backdropDisc.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(180L).start()
+
+        fun unroll(item: View, x: Float, y: Float, index: Int) {
+            item.x = edge - cell / 2f
+            item.y = centerY - cell / 2f
+            item.scaleX = 0.3f
+            item.scaleY = 0.3f
+            item.alpha = 0f
+            item.animate().x(x).y(y).scaleX(1f).scaleY(1f).alpha(1f)
+                .setStartDelay(index * 35L).setDuration(320L)
+                .setInterpolator(OvershootInterpolator(1.4f)).start()
+        }
         entries.forEachIndexed { index, entry ->
+            // From straight up to straight down, bulging away from the edge
             val step = if (entries.size == 1) 0.5 else index / (entries.size - 1.0)
-            val target = -90 + 180 * step
+            val angle = Math.toRadians(-90 + 180 * step)
+            val reach = (cos(angle) * radius).toFloat()
+            // The two end buttons keep fully on screen
+            val x = if (right) {
+                (width - reach - cell / 2f).coerceAtMost((width - cell - dp(4)).toFloat())
+            } else {
+                (reach - cell / 2f).coerceAtLeast(dp(4).toFloat())
+            }
             val item = button(entry)
             arc.addView(item, LayoutParams(cell, cell))
-            // Each button unrolls along the circle from the top to its place
-            fun place(t: Float) {
-                val angle = Math.toRadians(-90 + (target + 90) * t)
-                val reach = (cos(angle) * radius * t).toFloat()
-                item.x = if (onRightEdge) width - cell - reach else reach
-                item.y = originY + (centerY - originY) * t +
-                    (sin(angle) * radius * t).toFloat() - cell / 2f
-                val size = 0.3f + 0.7f * t
-                item.scaleX = size
-                item.scaleY = size
-                item.alpha = t.coerceIn(0f, 1f)
-                item.rotation = (if (onRightEdge) 120f else -120f) * (1f - t)
-            }
-            place(0f)
-            animators += ValueAnimator.ofFloat(0f, 1f).apply {
-                startDelay = index * 30L
-                duration = 420L
-                interpolator = OvershootInterpolator(0.9f)
-                addUpdateListener { place(it.animatedValue as Float) }
-                start()
-            }
+            unroll(item, x, centerY + (sin(angle) * radius).toFloat() - cell / 2f, index)
         }
+        val more = button(
+            Entry(NONE, context.getString(R.string.action_more), context.getDrawable(R.drawable.ic_more_horiz))
+        )
+        more.setOnClickListener {
+            close()
+            onMore()
+        }
+        arc.addView(more, LayoutParams(cell, cell))
+        unroll(more, if (right) (width - cell - dp(4)).toFloat() else dp(4).toFloat(),
+            centerY - cell / 2f, entries.size)
+
         arc.visibility = VISIBLE
+        scrim.animate().cancel()
+        scrim.alpha = 0f
         scrim.visibility = VISIBLE
+        scrim.animate().alpha(1f).setDuration(SCRIM_DURATION).start()
         handle.visibility = INVISIBLE
         onOpenChanged(true)
     }
 
     private fun stopAnimations() {
-        animators.forEach { it.cancel() }
-        animators.clear()
+        for (index in 0 until arc.childCount) arc.getChildAt(index).animate().cancel()
     }
 
     private fun button(entry: Entry): View {
@@ -271,6 +312,27 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
             }
             isClickable = true
             isFocusable = true
+            if (active) {
+                // A soft cyan glow around the screen that is open now
+                foreground = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setStroke(dp(2), Color.parseColor("#FF3DDCFF"))
+                }
+                elevation = dp(8).toFloat()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    outlineAmbientShadowColor = Color.parseColor("#FF3DDCFF")
+                    outlineSpotShadowColor = Color.parseColor("#FF3DDCFF")
+                }
+            }
+            setOnTouchListener { view, event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> view.animate().scaleX(1.18f).scaleY(1.18f)
+                        .setStartDelay(0L).setDuration(120L).start()
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                        view.animate().scaleX(1f).scaleY(1f).setDuration(120L).start()
+                }
+                false
+            }
             setOnClickListener {
                 close()
                 onSelect(entry.id)
@@ -281,17 +343,12 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
     fun close() {
         if (!isOpen) return
         isOpen = false
+        anchor = null
         stopAnimations()
+        scrim.animate().cancel()
         scrim.visibility = GONE
-        val originY = handle.y + handle.height / 2f
-        for (index in 0 until arc.childCount) {
-            val item = arc.getChildAt(index)
-            item.animate().setStartDelay(0L).setDuration(160L)
-                .x(if (onRightEdge) (width - item.width).toFloat() else 0f)
-                .y(originY - item.height / 2f).alpha(0f).scaleX(0.3f).scaleY(0.3f).rotation(0f)
-                .withEndAction { if (!isOpen) arc.visibility = GONE }
-                .start()
-        }
+        arc.animate().alpha(0f).setDuration(90L)
+            .withEndAction { if (!isOpen) arc.visibility = GONE }.start()
         handle.visibility = VISIBLE
         rest()
         onOpenChanged(false)
@@ -338,6 +395,8 @@ class CollapsibleEdgeNav @JvmOverloads constructor(
         private const val HANDLE_HEIGHT = 96
         private const val IDLE_ALPHA = 0.6f
         private const val CELL = 48
+        private const val ARC_RADIUS = 112
+        private const val NONE = -1
         private const val IDLE_DELAY = 2500L
         private const val KEY_RIGHT = "right_edge"
         private const val KEY_POSITION = "position"

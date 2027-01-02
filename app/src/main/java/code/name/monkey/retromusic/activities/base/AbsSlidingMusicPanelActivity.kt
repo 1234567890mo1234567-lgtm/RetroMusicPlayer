@@ -14,6 +14,8 @@
  */
 package code.name.monkey.retromusic.activities.base
 
+import code.name.monkey.retromusic.views.PlayerMorph
+import code.name.monkey.retromusic.extensions.motionReduced
 import code.name.monkey.retromusic.MINI_PLAYER_DISMISSED
 import android.animation.ArgbEvaluator
 import android.animation.ValueAnimator
@@ -136,6 +138,8 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
 
     private var navigationBarColorAnimator: ValueAnimator? = null
     private val argbEvaluator: ArgbEvaluator = ArgbEvaluator()
+
+    private val playerMorph by lazy { PlayerMorph(binding.slidingPanel) }
 
     private val onBackPressedCallback = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() {
@@ -356,13 +360,19 @@ abstract class AbsSlidingMusicPanelActivity : AbsMusicServiceActivity(),
     private fun setMiniPlayerAlphaProgress(progress: Float) {
         if (progress < 0) return
         val alpha = 1 - progress
-        miniPlayerFragment?.view?.alpha = 1 - (progress / 0.2F)
+        // The morph needs the full player to show from the start of the drag
+        val morph = nowPlayingScreen == Normal && !motionReduced
+        miniPlayerFragment?.view?.alpha = 1 - (progress / if (morph) 0.25F else 0.2F)
         miniPlayerFragment?.view?.isGone = alpha == 0f
         binding.edgeNav.setHandleFade(progress)
         // Collapsed, only the floating mini player card shows
         binding.slidingPanel.background?.mutate()?.alpha =
             (progress * 5f).coerceIn(0f, 1f).times(255).toInt()
-        binding.playerFragmentContainer.alpha = (progress - 0.2F) / 0.2F
+        binding.playerFragmentContainer.alpha =
+            if (morph) progress / 0.25F else (progress - 0.2F) / 0.2F
+        if (nowPlayingScreen == Normal && ::playerFragment.isInitialized) {
+            playerMorph.update(progress, miniPlayerFragment?.view, playerFragment.view)
+        }
     }
 
     private fun animateNavigationBarColor(color: Int) {

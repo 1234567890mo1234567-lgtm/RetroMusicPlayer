@@ -13,6 +13,8 @@ import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
 import code.name.monkey.retromusic.R
+import code.name.monkey.retromusic.extensions.motionReduced
+import code.name.monkey.retromusic.helper.MusicPlayerRemote
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -34,17 +36,35 @@ class WaveformView @JvmOverloads constructor(
             invalidate()
         }
 
+    /** Take the playing state from the player itself, for rows that nothing else updates. */
+    var followPlayer = false
+        set(value) {
+            field = value
+            invalidate()
+        }
+
     override fun onDraw(canvas: Canvas) {
+        val active = if (followPlayer) MusicPlayerRemote.isPlaying else playing
+        val still = context.motionReduced
         val time = SystemClock.uptimeMillis() / 180.0
         val step = width / BARS.toFloat()
         for (i in 0 until BARS) {
-            val level = if (playing) 0.25f + 0.75f * abs(sin(time + i * 1.3)).toFloat() else 0.2f
+            val level = when {
+                !active -> 0.2f
+                still -> 0.35f + 0.5f * abs(sin(i * 1.3)).toFloat()
+                else -> 0.25f + 0.75f * abs(sin(time + i * 1.3)).toFloat()
+            }
             val half = height * 0.4f * level
             val x = step * (i + 0.5f)
             canvas.drawLine(x, height / 2f - half, x, height / 2f + half, paint)
         }
         // About 20 frames a second is enough for this and saves battery
-        if (playing && isShown) postInvalidateDelayed(50L)
+        if (!isShown) return
+        if (active && !still) {
+            postInvalidateDelayed(50L)
+        } else if (followPlayer) {
+            postInvalidateDelayed(500L)
+        }
     }
 
     private companion object {

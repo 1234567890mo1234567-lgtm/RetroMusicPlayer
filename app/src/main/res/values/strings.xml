@@ -731,4 +731,14 @@
         <item>horizontal</item>
         <item>off</item>
     </string-array>
+    <string name="nothing_to_share">Nothing to share yet</string>
+    <string name="video_tab_home">Home</string>
+    <string name="video_tab_all">All media</string>
+    <string name="video_tab_selected">Selected</string>
+    <string name="video_tab_selected_count">Selected (%1$d)</string>
+    <string name="video_selected_count">%1$d selected</string>
+    <string name="video_selected_empty">Long press a video to select it</string>
+    <string name="video_home_recent">Recently added</string>
+    <string name="video_home_favorites">Favorites</string>
+    <string name="video_select_all">Select all</string>
 </resources>

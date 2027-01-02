@@ -18,9 +18,17 @@ import androidx.core.view.isVisible
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
+import android.content.Context
+import android.provider.Settings
 import androidx.viewpager2.widget.ViewPager2
 import code.name.monkey.retromusic.R
 import kotlin.math.abs
+
+/** True when the system has animations switched off. */
+val Context.motionReduced: Boolean
+    get() = Settings.Global.getFloat(
+        contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f
+    ) == 0f
 
 /**
  * Slowly zooms a full screen blurred background so the glass looks alive.
@@ -111,6 +119,7 @@ fun View.fadeToggle(visible: Boolean, duration: Long = 200L) {
  */
 @SuppressLint("ClickableViewAccessibility")
 fun View.attachLiquidGlassPress(pressedScale: Float = 0.94f) {
+    if (context.motionReduced) return
     val springX = SpringAnimation(this, DynamicAnimation.SCALE_X, 1f).apply {
         spring = SpringForce(1f).apply {
             stiffness = SpringForce.STIFFNESS_MEDIUM

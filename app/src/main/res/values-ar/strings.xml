@@ -74,4 +74,14 @@
         <item>يمين وشمال</item>
         <item>مقفول</item>
     </string-array>
+    <string name="nothing_to_share">مفيش حاجة تتشارك دلوقتي</string>
+    <string name="video_tab_home">الرئيسية</string>
+    <string name="video_tab_all">كل الملفات</string>
+    <string name="video_tab_selected">المحدد</string>
+    <string name="video_tab_selected_count">المحدد (%1$d)</string>
+    <string name="video_selected_count">%1$d محدد</string>
+    <string name="video_selected_empty">دوس مطولًا على فيديو علشان تحدده</string>
+    <string name="video_home_recent">اتضاف حديثًا</string>
+    <string name="video_home_favorites">المفضلة</string>
+    <string name="video_select_all">تحديد الكل</string>
 </resources>

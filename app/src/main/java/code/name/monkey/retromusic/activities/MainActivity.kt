@@ -14,6 +14,9 @@
  */
 package code.name.monkey.retromusic.activities
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import code.name.monkey.retromusic.extensions.showToast
+import code.name.monkey.retromusic.fragments.browser.BrowserFragment
 import kotlin.math.abs
 import android.content.res.Configuration
 import android.graphics.Color
@@ -69,6 +72,7 @@ class MainActivity : AbsCastActivity() {
         // Not a destination, only an id for the drawer row
         private const val JUMP_ROPE_ENTRY = -2
         private const val TELEGRAM_ENTRY = -3
+        private const val SHARE_ENTRY = -104
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -133,7 +137,7 @@ class MainActivity : AbsCastActivity() {
             }
         }
         navController.addOnDestinationChangedListener { _, destination, _ ->
-            edgeNav.setEntries(navEntries(), destination.id)
+            edgeNav.setEntries(quickEntries(), destination.id)
             if (destination.id == navGraph.startDestinationId) {
                 currentFragment(R.id.fragment_container)?.enterTransition = null
             }
@@ -315,6 +319,8 @@ class MainActivity : AbsCastActivity() {
         val current = controller.currentDestination?.id
         if (id == R.id.action_running_mode) {
             startActivity(Intent(this, RunActivity::class.java))
+        } else if (id == SHARE_ENTRY) {
+            shareCurrent()
         } else if (id == TELEGRAM_ENTRY) {
             startActivity(Intent(this, TelegramLoginActivity::class.java))
         } else if (id == JUMP_ROPE_ENTRY) {
@@ -333,14 +339,60 @@ class MainActivity : AbsCastActivity() {
         }
     }
 
+    /** The five core actions of the arc. Everything else is behind its "more" button. */
+    private fun quickEntries(): List<CollapsibleEdgeNav.Entry> {
+        fun entry(id: Int, title: Int, icon: Int) = CollapsibleEdgeNav.Entry(
+            id, getString(title), ContextCompat.getDrawable(this, icon)
+        )
+        return listOf(
+            entry(R.id.action_downloads, R.string.downloads, R.drawable.ic_download),
+            entry(R.id.action_song, R.string.songs, R.drawable.ic_audiotrack),
+            entry(R.id.action_terminal, R.string.ytdlp_terminal, R.drawable.ic_terminal),
+            entry(R.id.settings_fragment, R.string.action_settings, R.drawable.ic_settings),
+            entry(SHARE_ENTRY, R.string.action_share, R.drawable.ic_share)
+        )
+    }
+
+    private fun showAllDestinations() {
+        val entries = navEntries()
+        MaterialAlertDialogBuilder(this)
+            .setItems(entries.map { it.title }.toTypedArray()) { _, index ->
+                openDestination(entries[index].id)
+            }
+            .show()
+    }
+
+    /** Shares the open web page, or else the song that is playing. */
+    private fun shareCurrent() {
+        val host = supportFragmentManager.findFragmentById(R.id.fragment_container)
+        val page = (host?.childFragmentManager?.primaryNavigationFragment as? BrowserFragment)
+            ?.pageUrl()
+        val text = page ?: MusicPlayerRemote.currentSong
+            .takeIf { MusicPlayerRemote.playingQueue.isNotEmpty() }
+            ?.let { "${it.title} — ${it.artistName}" }
+        if (text == null) {
+            showToast(R.string.nothing_to_share)
+            return
+        }
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(send, null))
+    }
+
+    fun showQuickMenu(right: Boolean, windowY: Int) {
+        val current = findNavController(R.id.fragment_container).currentDestination?.id
+        edgeNav.setEntries(quickEntries(), current)
+        edgeNav.openAt(right, windowY)
+    }
+
     private fun showSideMenu() {
         val current = findNavController(R.id.fragment_container).currentDestination?.id
-        edgeNav.setEntries(navEntries(), current)
+        edgeNav.setEntries(quickEntries(), current)
         edgeNav.open()
     }
 
     private fun setupEdgeNav() {
         edgeNav.onSelect = ::openDestination
+        edgeNav.onMore = ::showAllDestinations
         edgeNav.backdrop = {
             listOfNotNull(findViewById<View>(R.id.fragment_container), slidingPanel)
         }

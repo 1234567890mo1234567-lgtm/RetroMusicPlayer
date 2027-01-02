@@ -25,6 +25,12 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.OnBackPressedCallback
+import androidx.core.view.isInvisible
+import androidx.core.widget.NestedScrollView
+import androidx.transition.TransitionManager
+import com.google.android.material.tabs.TabLayout
+import com.google.android.material.transition.MaterialFadeThrough
 import android.text.format.Formatter
 import android.view.Menu
 import android.view.MenuInflater
@@ -66,6 +72,11 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
     private val videosViewModel: VideosViewModel by viewModel()
     private lateinit var videoAdapter: VideoAdapter
     private lateinit var videoItemTouchHelper: ItemTouchHelper
+    private lateinit var recentAdapter: VideoAdapter
+    private lateinit var favoritesAdapter: VideoAdapter
+    private var backCallback: OnBackPressedCallback? = null
+    private var currentTab = TAB_ALL
+    private var selectedIds = emptySet<Long>()
 
     private val videoPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -80,6 +91,10 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         _binding = FragmentVideosBinding.bind(view)
+        savedInstanceState?.let { saved ->
+            currentTab = saved.getInt(KEY_TAB, TAB_ALL)
+            selectedIds = saved.getLongArray(KEY_SELECTED)?.toSet() ?: selectedIds
+        }
         loadGlassBackground(binding.glassBackground)
 
         mainActivity.setSupportActionBar(binding.appBarLayout.toolbar)
@@ -91,20 +106,7 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
             findNavController().navigate(R.id.action_search, null, navOptions)
         }
 
-        videoAdapter = VideoAdapter(
-            onVideoClick = { video -> onVideoSelected(video) },
-            onShareClick = { video -> shareVideo(video) },
-            onDetailsClick = { video -> showVideoDetails(video) },
-            onRemoveClick = ::removeVideoFromList,
-            onFavoriteClick = { video -> videosViewModel.toggleFavorite(video.id) },
-            onDownloadClick = { showToast(getString(R.string.video_download_already_local)) },
-            onAudioOnlyClick = { video -> onVideoSelected(video, audioOnly = true) },
-            onMoveClick = { holder ->
-                showToast(getString(R.string.video_move_mode_enabled))
-                videoItemTouchHelper.startDrag(holder)
-            },
-            onOrderChanged = videosViewModel::saveVideoOrder
-        )
+        videoAdapter = createAdapter()
 
         videoItemTouchHelper = ItemTouchHelper(
             object : ItemTouchHelper.SimpleCallback(
@@ -134,7 +136,12 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
 
         videoAdapter.layoutMode = savedLayoutMode()
         libraryViewModel.getFabMargin().observe(viewLifecycleOwner) {
-            binding.recyclerView.updatePadding(bottom = listBottomPadding(it))
+            val bottom = listBottomPadding(it)
+            binding.recyclerView.updatePadding(bottom = bottom)
+            binding.homePage.updatePadding(bottom = bottom)
+            binding.shuffleButton.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = bottom + (16 * resources.displayMetrics.density).toInt()
+            }
         }
 
         binding.recyclerView.apply {
@@ -147,12 +154,17 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
             videoPermissionLauncher.launch(requiredVideoPermission())
         }
 
-        videosViewModel.videos.observe(viewLifecycleOwner) { videos ->
-            videoAdapter.submitVideos(videos)
-            updateEmptyAndPermissionState(videos)
-        }
+        setupHome()
+        setupTabs()
+        setupSelectionBar()
+        setupShuffle()
+
+        videosViewModel.videos.observe(viewLifecycleOwner) { showPage(animate = false) }
         videosViewModel.favoriteVideoIds.observe(viewLifecycleOwner) {
             videoAdapter.setFavoriteVideoIds(it)
+            recentAdapter.setFavoriteVideoIds(it)
+            favoritesAdapter.setFavoriteVideoIds(it)
+            showPage(animate = false)
         }
 
         checkForMargins()
@@ -179,6 +191,208 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
         super.onConfigurationChanged(newConfig)
         (binding.recyclerView.layoutManager as? GridLayoutManager)?.spanCount =
             gridColumnCount()
+    }
+
+    private fun createAdapter(cardWidth: Int = 0) = VideoAdapter(
+        onVideoClick = { video -> onVideoSelected(video) },
+        onShareClick = { video -> shareVideo(video) },
+        onDetailsClick = { video -> showVideoDetails(video) },
+        onRemoveClick = ::removeVideoFromList,
+        onFavoriteClick = { video -> videosViewModel.toggleFavorite(video.id) },
+        onDownloadClick = { showToast(getString(R.string.video_download_already_local)) },
+        onAudioOnlyClick = { video -> onVideoSelected(video, audioOnly = true) },
+        onMoveClick = { holder ->
+            // Reordering only makes sense in the full grid
+            if (holder.bindingAdapter === videoAdapter && currentTab == TAB_ALL) {
+                showToast(getString(R.string.video_move_mode_enabled))
+                showSelectionBar()
+                videoItemTouchHelper.startDrag(holder)
+            } else {
+                (holder.bindingAdapter as? VideoAdapter)?.setMoveMode(false)
+                binding.tabs.getTabAt(TAB_ALL)?.select()
+                videoAdapter.setMoveMode(true)
+                showSelectionBar()
+            }
+        },
+        onOrderChanged = videosViewModel::saveVideoOrder,
+        onToggleSelect = { video -> toggleSelected(video.id) },
+        cardWidth = cardWidth
+    )
+
+    private val allVideos: List<Video> get() = videosViewModel.videos.value.orEmpty()
+
+    private fun selectedVideos() = allVideos.filter { it.id in selectedIds }
+
+    private fun setupHome() {
+        val width = (180 * resources.displayMetrics.density).toInt()
+        recentAdapter = createAdapter(width)
+        favoritesAdapter = createAdapter(width)
+        binding.recentList.adapter = recentAdapter
+        binding.favoritesList.adapter = favoritesAdapter
+    }
+
+    private fun setupTabs() {
+        listOf(R.string.video_tab_home, R.string.video_tab_all, R.string.video_tab_selected)
+            .forEach { binding.tabs.addTab(binding.tabs.newTab().setText(it), false) }
+        binding.tabs.getTabAt(currentTab)?.select()
+        binding.tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                videoAdapter.setMoveMode(false)
+                currentTab = tab.position
+                showPage(animate = true)
+                updateSelectionBar()
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+
+            // A second tap on the grid tab picks how the grid looks
+            override fun onTabReselected(tab: TabLayout.Tab) {
+                if (tab.position == TAB_ALL) chooseLayout()
+            }
+        })
+    }
+
+    private fun showPage(animate: Boolean) {
+        val current = _binding ?: return
+        if (animate) {
+            TransitionManager.beginDelayedTransition(current.pages, MaterialFadeThrough())
+        }
+        val videos = allVideos
+        val home = currentTab == TAB_HOME
+        current.homePage.isVisible = home
+        current.recyclerView.isVisible = !home
+        recentAdapter.submitVideos(videos.sortedByDescending { it.dateAdded }.take(10))
+        val favorites = videosViewModel.favoriteVideoIds.value.orEmpty()
+        val favoriteVideos = videos.filter { it.id in favorites }
+        favoritesAdapter.submitVideos(favoriteVideos)
+        current.favoritesTitle.isVisible = favoriteVideos.isNotEmpty()
+        videoAdapter.submitVideos(if (currentTab == TAB_SELECTED) selectedVideos() else videos)
+        updateEmptyAndPermissionState(videos)
+        current.shuffleButton.show()
+    }
+
+    private fun toggleSelected(id: Long) {
+        selectedIds = if (id in selectedIds) selectedIds - id else selectedIds + id
+        onSelectionChanged()
+    }
+
+    private fun onSelectionChanged() {
+        videoAdapter.selectedIds = selectedIds
+        recentAdapter.selectedIds = selectedIds
+        favoritesAdapter.selectedIds = selectedIds
+        binding.tabs.getTabAt(TAB_SELECTED)?.text = if (selectedIds.isEmpty()) {
+            getString(R.string.video_tab_selected)
+        } else {
+            getString(R.string.video_tab_selected_count, selectedIds.size)
+        }
+        if (currentTab == TAB_SELECTED) showPage(animate = false)
+        updateSelectionBar()
+    }
+
+    private fun setupSelectionBar() {
+        binding.selectionBar.inflateMenu(R.menu.menu_video_selection)
+        binding.selectionBar.setNavigationOnClickListener { leaveSelection() }
+        binding.selectionBar.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.selection_share -> shareVideos(selectedVideos())
+                R.id.selection_favorite -> {
+                    val favorites = videosViewModel.favoriteVideoIds.value.orEmpty()
+                    selectedIds.filterNot { it in favorites }
+                        .forEach(videosViewModel::toggleFavorite)
+                    leaveSelection()
+                }
+                R.id.selection_remove -> removeSelected()
+                R.id.selection_all -> {
+                    selectedIds = allVideos.map { it.id }.toSet()
+                    onSelectionChanged()
+                }
+            }
+            true
+        }
+        backCallback = object : OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() = leaveSelection()
+        }.also { requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, it) }
+        onSelectionChanged()
+    }
+
+    private fun leaveSelection() {
+        videoAdapter.setMoveMode(false)
+        selectedIds = emptySet()
+        onSelectionChanged()
+    }
+
+    private fun updateSelectionBar() {
+        if (selectedIds.isEmpty() && !videoAdapter.isMoveMode) hideSelectionBar()
+        else showSelectionBar()
+    }
+
+    private fun showSelectionBar() {
+        val bar = binding.selectionBar
+        val moving = videoAdapter.isMoveMode
+        bar.title = if (moving) {
+            getString(R.string.video_move_reorder)
+        } else {
+            getString(R.string.video_selected_count, selectedIds.size)
+        }
+        bar.menu.setGroupVisible(0, !moving)
+        bar.setNavigationIcon(if (moving) R.drawable.ic_done else R.drawable.ic_close)
+        backCallback?.isEnabled = true
+        if (bar.isVisible) return
+        bar.isVisible = true
+        bar.translationY = -resources.displayMetrics.density * 64
+        bar.alpha = 0f
+        bar.animate().translationY(0f).alpha(1f).setDuration(220L).withEndAction(null).start()
+    }
+
+    private fun hideSelectionBar() {
+        val bar = _binding?.selectionBar ?: return
+        backCallback?.isEnabled = false
+        if (!bar.isVisible) return
+        bar.animate().translationY(-bar.height.toFloat()).alpha(0f).setDuration(180L)
+            .withEndAction { bar.isInvisible = true }.start()
+    }
+
+    private fun removeSelected() {
+        val removed = selectedIds.toList()
+        removed.forEach(videosViewModel::removeFromActiveList)
+        leaveSelection()
+        Snackbar.make(binding.recyclerView, R.string.video_remove_undo, Snackbar.LENGTH_LONG)
+            .setAction(R.string.video_undo) {
+                removed.forEach(videosViewModel::restoreToActiveList)
+            }
+            .show()
+    }
+
+    private fun shareVideos(videos: List<Video>) {
+        if (videos.isEmpty()) return
+        val send = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "video/*"
+            putParcelableArrayListExtra(
+                Intent.EXTRA_STREAM, ArrayList(videos.map { it.contentUri })
+            )
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(send, getString(R.string.share_video)))
+    }
+
+    /** One button that plays a random video, out of the way while the list scrolls. */
+    private fun setupShuffle() {
+        binding.shuffleButton.setOnClickListener {
+            val pool = if (currentTab == TAB_SELECTED) selectedVideos() else allVideos
+            pool.randomOrNull()?.let { onVideoSelected(it) }
+        }
+        binding.recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                val button = _binding?.shuffleButton ?: return
+                if (dy > 0) button.hide() else if (dy < 0) button.show()
+            }
+        })
+        binding.homePage.setOnScrollChangeListener(
+            NestedScrollView.OnScrollChangeListener { _, _, y, _, oldY ->
+                val button = _binding?.shuffleButton ?: return@OnScrollChangeListener
+                if (y > oldY) button.hide() else button.show()
+            }
+        )
     }
 
     private fun gridColumnCount(): Int =
@@ -237,7 +451,11 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
     private fun updateEmptyAndPermissionState(videos: List<Video>) {
         val granted = hasVideoPermission()
         binding.permissionContainer.isVisible = !granted
-        binding.empty.isVisible = granted && videos.isEmpty()
+        val nothingSelected = currentTab == TAB_SELECTED && selectedVideos().isEmpty()
+        binding.emptyText.setText(
+            if (nothingSelected) R.string.video_selected_empty else R.string.no_videos
+        )
+        binding.empty.isVisible = granted && (videos.isEmpty() || nothingSelected)
     }
 
     private fun onVideoSelected(video: Video, audioOnly: Boolean = false) {
@@ -300,7 +518,7 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
 
     private fun checkForMargins() {
         if (mainActivity.isBottomNavVisible) {
-            binding.recyclerView.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            binding.pages.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = dip(R.dimen.bottom_nav_height)
             }
         }
@@ -343,7 +561,7 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
                 true
             }
             R.id.action_done_reordering -> {
-                videoAdapter.setMoveMode(false)
+                leaveSelection()
                 true
             }
             R.id.action_download_link -> {
@@ -391,6 +609,12 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
         binding.appBarLayout.setExpanded(true)
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(KEY_TAB, currentTab)
+        outState.putLongArray(KEY_SELECTED, selectedIds.toLongArray())
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
@@ -398,5 +622,10 @@ class VideosFragment : AbsMainActivityFragment(R.layout.fragment_videos), IScrol
 
     companion object {
         private const val KEY_VIDEO_LAYOUT = "video_layout"
+        private const val KEY_TAB = "video_tab"
+        private const val KEY_SELECTED = "video_selected"
+        private const val TAB_HOME = 0
+        private const val TAB_ALL = 1
+        private const val TAB_SELECTED = 2
     }
 }

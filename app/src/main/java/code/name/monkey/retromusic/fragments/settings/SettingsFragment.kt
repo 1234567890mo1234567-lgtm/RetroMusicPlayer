@@ -39,6 +39,8 @@ class SettingsFragment : Fragment(R.layout.fragment_settings), ColorCallback {
 
     private fun setupToolbar() {
         val navController: NavController = findNavController(R.id.contentFrame)
+        // The title must not be left half scrolled under the status bar
+        binding.appBarLayout.pinWhenScrolled()
         with(binding.appBarLayout.toolbar) {
             setNavigationIcon(R.drawable.ic_arrow_back)
             isTitleCentered = false

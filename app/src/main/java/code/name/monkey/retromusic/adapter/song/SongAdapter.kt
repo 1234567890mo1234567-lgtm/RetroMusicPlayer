@@ -48,6 +48,7 @@ import code.name.monkey.retromusic.util.MusicUtil
 import code.name.monkey.retromusic.util.PreferenceUtil
 import code.name.monkey.retromusic.util.RetroUtil
 import code.name.monkey.retromusic.util.color.MediaNotificationProcessor
+import code.name.monkey.retromusic.views.WaveformView
 import com.bumptech.glide.Glide
 import me.zhanghai.android.fastscroll.PopupTextProvider
 
@@ -127,6 +128,10 @@ open class SongAdapter(
             holder.text?.setTextColor(normalColor)
             holder.title?.setTypeface(null, Typeface.NORMAL)
             holder.text?.setTypeface(null, Typeface.NORMAL)
+        }
+        holder.itemView.findViewById<WaveformView>(R.id.nowPlayingBars)?.let { bars ->
+            bars.isVisible = MusicPlayerRemote.currentSong.id == song.id
+            bars.followPlayer = true
         }
         loadAlbumCover(song, holder)
         val landscape = RetroUtil.isLandscape

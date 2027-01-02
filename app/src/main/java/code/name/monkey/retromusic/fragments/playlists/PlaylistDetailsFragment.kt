@@ -1,5 +1,7 @@
 package code.name.monkey.retromusic.fragments.playlists
 
+import code.name.monkey.retromusic.extensions.listBottomPadding
+import androidx.core.view.updatePadding
 import android.graphics.Color
 import android.os.Bundle
 import android.view.Menu
@@ -81,6 +83,10 @@ class PlaylistDetailsFragment : AbsMainActivityFragment(R.layout.fragment_playli
 //        binding.container.transitionName = playlist.playlistEntity.playlistName
 
         setUpRecyclerView()
+        // Keep the last rows clear of the mini player
+        libraryViewModel.getFabMargin().observe(viewLifecycleOwner) {
+            binding.recyclerView.updatePadding(bottom = listBottomPadding(it))
+        }
         setUpSearch()
         setupButtons()
         viewModel.getPlaylist().observe(viewLifecycleOwner) { playlistWithSongs ->

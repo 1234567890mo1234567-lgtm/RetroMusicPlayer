@@ -66,6 +66,11 @@ class PlayerPlaybackControlsFragment :
         _binding = FragmentPlayerPlaybackControlsBinding.bind(view)
 
         setUpPlayPauseFab()
+        listOf(
+            binding.repeatButton, binding.previousButton, binding.playPauseButton,
+            binding.nextButton, binding.shuffleButton
+        ).forEach { it.attachLiquidGlassPress() }
+        growThumbWhileScrubbing()
         binding.title.isSelected = true
         binding.text.isSelected = true
         binding.title.setOnClickListener {
@@ -157,8 +162,20 @@ class PlayerPlaybackControlsFragment :
             } else {
                 MusicPlayerRemote.resumePlaying()
             }
-            it.showBounceAnimation()
         }
+    }
+
+    private fun growThumbWhileScrubbing() {
+        val resting = binding.progressSlider.thumbRadius
+        binding.progressSlider.addOnSliderTouchListener(object : Slider.OnSliderTouchListener {
+            override fun onStartTrackingTouch(slider: Slider) {
+                slider.thumbRadius = resting * 3 / 2
+            }
+
+            override fun onStopTrackingTouch(slider: Slider) {
+                slider.thumbRadius = resting
+            }
+        })
     }
 
     private fun updatePlayPauseDrawableState() {

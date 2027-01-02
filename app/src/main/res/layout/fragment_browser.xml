@@ -114,15 +114,22 @@
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
 
-        <ImageButton
+        <com.google.android.material.textview.MaterialTextView
             android:id="@+id/searchButton"
-            android:layout_width="68dp"
-            android:layout_height="68dp"
+            android:layout_width="284dp"
+            android:layout_height="56dp"
             android:layout_marginTop="20dp"
             android:background="@drawable/bg_ios_capsule_dock"
-            android:contentDescription="@string/web_search_title"
-            android:src="@drawable/ic_search"
-            app:tint="@color/ios_accent_cyan" />
+            android:clickable="true"
+            android:drawablePadding="12dp"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="20dp"
+            android:text="@string/web_search_hint"
+            android:textColor="#99FFFFFF"
+            android:textSize="15sp"
+            app:drawableStartCompat="@drawable/ic_search"
+            app:drawableTint="@color/ios_accent_cyan" />
     </LinearLayout>
 
     <FrameLayout
@@ -147,13 +154,11 @@
             android:progressDrawable="@drawable/bg_ios_progress"
             android:visibility="gone" />
 
-        <!-- Side rail: drag the handle to change side, tap it to fold -->
-        <LinearLayout
+        <!-- Floating pill: drag the handle to move it, tap it to fold -->
+        <code.name.monkey.retromusic.views.FloatingDockLayout
             android:id="@+id/viewerCapsule"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom|left"
-            android:layout_margin="8dp"
             android:background="@drawable/bg_ios_capsule_dock"
             android:elevation="8dp"
             android:gravity="center_horizontal"
@@ -216,7 +221,15 @@
                     android:src="@drawable/ic_audiotrack"
                     android:visibility="gone"
                     app:tint="@color/ios_text_primary" />
+                <ImageButton
+                    android:id="@+id/btnQuickMenu"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/side_menu"
+                    android:src="@drawable/ic_more_horiz"
+                    app:tint="@color/ios_text_primary" />
             </LinearLayout>
-        </LinearLayout>
+        </code.name.monkey.retromusic.views.FloatingDockLayout>
     </FrameLayout>
 </FrameLayout>

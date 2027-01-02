@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="coastal_sky">#66277DC2</color>
+    <color name="coastal_sea">#73128C86</color>
+    <color name="coastal_grass">#662F9E62</color>
+    <color name="coastal_card_top">#30FFFFFF</color>
+    <color name="coastal_card_bottom">#14FFFFFF</color>
+    <color name="coastal_card_stroke">#4DFFFFFF</color>
+</resources>
